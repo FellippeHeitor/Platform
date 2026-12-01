@@ -4492,5 +4492,12 @@ End Function
 Sub sfx (n As Long)
     If muted Or headless Then Exit Sub
     If sounds(n) <= 0 Then Exit Sub
-    _SndPlayCopy sounds(n) ' a copy lets the same sound overlap itself
+    ' a copy lets the same sound overlap itself; in QBJS that makes a new audio
+    ' element each time, suspected of dropping frames, so there a sound
+    ' that's still playing is left to finish instead
+$If WEB Then
+    _SndPlay sounds(n)
+$Else
+    _SndPlayCopy sounds(n)
+$End If
 End Sub
