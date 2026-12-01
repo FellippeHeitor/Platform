@@ -300,6 +300,7 @@ ReDim Shared levelNames(1 To 1) As String
 Dim Shared progName(1 To 99) As String, progBest(1 To 99) As Long, progCount As Long
 Dim Shared progScore(1 To 99) As Long
 Dim Shared textKey(1 To TEXT_CACHE) As String, textImg(1 To TEXT_CACHE) As Long, textNext As Long
+Dim Shared glyphOn(32 To 126, 0 To 7, 0 To 15) As Long, glyphsRead As Long ' see readGlyphs
 
 Randomize Timer
 jetFuelFull = JET_FUEL: fuelCanAmt = FUEL_CAN: wingFull = WING_TICKS
@@ -1858,6 +1859,7 @@ Sub loadLevel (n As Long)
         bakeBackground
         bakeLevel
         initClouds
+        glyphsRead = FALSE
     End If
     camX = 0
     attempt = 0
@@ -2983,8 +2985,12 @@ Sub drawPopup (cx As Long)
     If x > SW - w Then x = SW - w
     bigText popText, x, y, 2, _RGBA32(_Red32(popColor), _Green32(popColor), _Blue32(popColor), a)
     If popHint <> "" Then
-        putText popHint, x - _PrintWidth(popHint) / 2 + 1, y + 19, 1, _RGBA32(30, 26, 46, a)
-        putText popHint, x - _PrintWidth(popHint) / 2, y + 18, 1, _RGBA32(255, 255, 255, a)
+        x = x - _PrintWidth(popHint) / 2
+        _PrintMode _KeepBackground
+        Color _RGBA32(30, 26, 46, a)
+        _PrintString (x + 1, y + 19), popHint
+        Color _RGBA32(255, 255, 255, a)
+        _PrintString (x, y + 18), popHint
     End If
 End Sub
 
@@ -3784,10 +3790,9 @@ End Sub
 
 '--- text and screens
 
-' Scaled text: print into a small image, then stretch it onto the screen.
-' Large text: each string is printed once, every pixel snapped fully on or
-' off (browser fonts have soft edges that turn into grey blocks when scaled
-' up), then cached and scaled. Fading text reuses a few alpha steps.
+' Large text: each string is drawn small with every pixel fully on or off
+' (browser fonts have soft edges that turn into grey blocks when scaled up),
+' cached, then scaled. Fading text reuses a few alpha steps.
 Sub bigText (s As String, cx As Single, cy As Single, scale As Single, c As _Unsigned Long)
     Dim x As Single, y As Single, w As Long, h As Long, a As Long, img As Long
     If Len(s) = 0 Then Exit Sub
@@ -3802,48 +3807,68 @@ Sub bigText (s As String, cx As Single, cy As Single, scale As Single, c As _Uns
     _PutImage (x, y)-(x + w * scale - 1, y + h * scale - 1), img
 End Sub
 
+' The text is drawn from the glyph shapes as runs of pixels: reading pixels
+' back (Point, and PSet in QBJS) stalls a browser's GPU, which dropped frames
+' while the countdown's tenths were changing.
 Function crispText& (s As String, c As _Unsigned Long)
-    Dim i As Long, k As String, tmp As Long, img As Long, w As Long, h As Long, x As Long, y As Long
+    Dim i As Long, k As String, img As Long, ch As Long, x As Long, y As Long, x0 As Long
     k = s + "|" + Hex$(c)
     For i = 1 To TEXT_CACHE
         If textKey(i) = k Then crispText& = textImg(i): Exit Function
     Next
-    w = _PrintWidth(s): h = _FontHeight
-    tmp = _NewImage(w, h, 32)
-    _Dest tmp
-    _PrintMode _KeepBackground
-    ' black, as Safari fattens the soft edges of light text enough to pass for
-    ' solid below (only the alpha is used)
-    Color _RGB32(0, 0, 0)
-    _PrintString (0, 0), s
-    img = _NewImage(w, h, 32)
+    If Not glyphsRead Then readGlyphs
+    img = _NewImage(Len(s) * 8, 16, 32)
     _Dest img
-    _Source tmp
-    For y = 0 To h - 1
-        For x = 0 To w - 1
-            If _Alpha32(Point(x, y)) >= 128 Then PSet (x, y), c
-        Next
+    For i = 1 To Len(s)
+        ch = Asc(s, i)
+        If ch > 32 And ch <= 126 Then
+            For y = 0 To 15
+                x0 = -1 ' start of the current run of pixels
+                For x = 0 To 7
+                    If glyphOn(ch, x, y) Then
+                        If x0 < 0 Then x0 = x
+                        If x = 7 Then Line ((i - 1) * 8 + x0, y)-((i - 1) * 8 + x, y), c, BF
+                    ElseIf x0 >= 0 Then
+                        Line ((i - 1) * 8 + x0, y)-((i - 1) * 8 + x - 1, y), c, BF
+                        x0 = -1
+                    End If
+                Next
+            Next
+        End If
     Next
-    _Source 0
     _Dest 0
-    _FreeImage tmp
     textNext = textNext Mod TEXT_CACHE + 1
     If textImg(textNext) <> 0 Then _FreeImage textImg(textNext)
     textImg(textNext) = img: textKey(textNext) = k
     crispText& = img
 End Function
 
-Sub putText (s As String, x As Single, y As Single, scale As Single, c As _Unsigned Long)
-    Dim img As Long, w As Long, h As Long
-    w = _PrintWidth(s): h = _FontHeight
-    img = _NewImage(w, h, 32)
+' Read the shape of every character from the (8x16) font, in one go. Done
+' again for each level, in case a browser's font was still loading.
+Sub readGlyphs
+    Dim img As Long, ch As Long, x As Long, y As Long
+    img = _NewImage(95 * 8, 16, 32)
     _Dest img
     _PrintMode _KeepBackground
-    Color c
-    _PrintString (0, 0), s
+    ' black, as Safari fattens the soft edges of light text enough to pass for
+    ' solid below (only the alpha is used)
+    Color _RGB32(0, 0, 0)
+    For ch = 32 To 126
+        _PrintString ((ch - 32) * 8, 0), Chr$(ch)
+    Next
+    _Source img
+    For ch = 32 To 126
+        For y = 0 To 15
+            For x = 0 To 7
+                glyphOn(ch, x, y) = (_Alpha32(Point((ch - 32) * 8 + x, y)) >= 128)
+            Next
+        Next
+    Next
+    _Source 0
     _Dest 0
-    _PutImage (x, y)-(x + w * scale - 1, y + h * scale - 1), img
     _FreeImage img
+    For x = 1 To TEXT_CACHE: textKey(x) = "": Next
+    glyphsRead = TRUE
 End Sub
 
 Sub textAt (s As String, x As Single, y As Single, c As _Unsigned Long)
