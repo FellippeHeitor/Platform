@@ -3812,7 +3812,9 @@ Function crispText& (s As String, c As _Unsigned Long)
     tmp = _NewImage(w, h, 32)
     _Dest tmp
     _PrintMode _KeepBackground
-    Color _RGB32(255, 255, 255)
+    ' black, as Safari fattens the soft edges of light text enough to pass for
+    ' solid below (only the alpha is used)
+    Color _RGB32(0, 0, 0)
     _PrintString (0, 0), s
     img = _NewImage(w, h, 32)
     _Dest img
