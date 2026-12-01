@@ -736,7 +736,12 @@ Sub updateGame (held As Long)
                     If timeLeft <= 0 Then timeLeft = 0: hero.alive = FALSE: hero.cause = DIE_TIME
                 End If
                 If simEvents And EV_TELEPORT Then
-                    If freeMove Then startTeleport prevX + hero.xv, prevY Else startTeleport prevX + RUN_SPEED, prevY
+                    If freeMove Then
+                        startTeleport prevX + hero.xv, prevY
+                    Else
+                        ' at most half a step off: beam out right in the middle
+                        startTeleport Int((prevX + RUN_SPEED + HERO_W / 2) / TILE) * TILE + (TILE - HERO_W) / 2, prevY
+                    End If
                 End If
                 If popLife > 0 Then popLife = popLife - 1
                 If Not hero.alive Then
@@ -1734,12 +1739,17 @@ Sub touchTiles (h As HeroState)
                     bit = 2 ^ gemIndex(c, r)
                     If (h.openMask And bit) = 0 Then h.openMask = h.openMask Or bit: simEvents = simEvents Or EV_SWITCH
                 Case T_TELEIN, T_TELEOUT
-                    ' auto-run: touching an entrance teleports. Free move:
-                    ' they're doors, up enters, and exits lead back
+                    ' auto-run: reaching the middle of an entrance teleports.
+                    ' Free move: they're doors, up enters, and exits lead back
                     If freeMove Then
                         m = doorPress
                     Else
-                        m = (t = T_TELEIN)
+                        ' as wide as one step, so a run through hits it once
+                        m = FALSE
+                        If t = T_TELEIN Then
+                            tx = h.x + HERO_W / 2 - (c * TILE + TILE / 2)
+                            m = (tx >= -RUN_SPEED / 2 And tx < RUN_SPEED / 2)
+                        End If
                     End If
                     If m And teleCol(c, r) >= 0 Then
                         doorPress = FALSE
