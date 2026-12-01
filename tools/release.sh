@@ -7,7 +7,7 @@
 #
 # Usage: tools/release.sh [version]      (run from anywhere)
 # Needs QB64-PE (QB64PE=..., default ~/git/QB64pe) and a QBJS checkout
-# (QBJS=..., default ~/git/qbjs) with node installed.
+# (QBJS=..., default ~/git/qbjs; v0.11.6-beta or later) with node installed.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -16,6 +16,12 @@ QBJS="${QBJS:-$HOME/git/qbjs}"
 VERSION="${1:-1.0}"
 DIST="$ROOT/dist"
 BUILD="$DIST/build"
+
+# the game mirrors sprites with _PutImage, which QBJS only does since this release
+QBJS_MIN="v0.11.6-beta"
+if [ -e "$QBJS/.git" ] && ! git -C "$QBJS" merge-base --is-ancestor "$QBJS_MIN" HEAD; then
+    echo "The QBJS checkout in $QBJS is older than $QBJS_MIN; update it or set QBJS="; exit 1
+fi
 
 rm -rf "$DIST"
 ART="$ROOT/itch/art"

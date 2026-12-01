@@ -257,8 +257,6 @@ Dim Shared themes(0 To 4) As Theme, th As Theme
 Dim Shared levelImg As Long, skyImg As Long, farImg As Long, nearImg As Long
 Const HERO_SQ = 7 ' squash steps per pose, -0.6 .. 0.6
 Dim Shared heroImg(0 To 9 * HERO_SQ - 1) As Long, sprPack As Long
-' left-facing copies (free move): QBJS can't mirror by swapping _PutImage corners
-Dim Shared heroImgL(0 To 9 * HERO_SQ - 1) As Long, sprPackL As Long
 Dim Shared sprSpikeUp As Long, sprSpikeDown As Long, sprGem As Long, sprPortal As Long
 Dim Shared sprJet As Long, sprFlame As Long, sprWingsBody As Long, sprWingL As Long, sprWingR As Long
 Dim Shared sprCroc(0 To 2) As Long, sprLeaf As Long, sprClump As Long
@@ -2160,37 +2158,12 @@ Sub initHeroSprites
         For q = 0 To HERO_SQ - 1
             heroImg(pose * HERO_SQ + q) = makeHeroFrame(pose, (q - HERO_SQ \ 2) * .2, 1)
             rawWrites heroImg(pose * HERO_SQ + q), FALSE
-            heroImgL(pose * HERO_SQ + q) = mirrorSprite(heroImg(pose * HERO_SQ + q))
         Next
         loadTick
     Next
     sprPack = makePack
     rawWrites sprPack, FALSE
-    sprPackL = mirrorSprite(sprPack)
 End Sub
-
-' A left-right mirrored copy of a sprite. (Swapping the x corners of
-' _PutImage mirrors in QB64-PE but not in QBJS, so we keep real copies.)
-Function mirrorSprite& (src As Long)
-    Dim img As Long, x As Long, y As Long, w As Long, h As Long, os As Long
-    Dim c As _Unsigned Long
-    w = _Width(src): h = _Height(src)
-    os = _Source
-    img = newSprite(w, h)
-    _Source src
-    For y = 0 To h - 1
-        For x = 0 To w - 1
-            ' skip clear pixels: the new image is already clear, and QBJS
-            ' takes PSet colour 0 as palette black rather than transparent
-            c = Point(x, y)
-            If alpha32(c) > 0 Then PSet (w - 1 - x, y), c
-        Next
-    Next
-    _Source os
-    _Dest 0
-    rawWrites img, FALSE
-    mirrorSprite& = img
-End Function
 
 ' Ellipse distance (approximate away from the edge, which is all we need).
 Function sdEllipse! (px As Single, py As Single, cx As Single, cy As Single, rx As Single, ry As Single)
@@ -2938,25 +2911,19 @@ Sub drawHero (cx As Long, oy As Long, vis As Single)
     If vis >= 1 And hero.mode = MODE_JET Then
         If hero.thrust Then
             fl = .7 + Rnd * .4
-            If fs > 0 Then _PutImage (bx - 13, gy - 6)-(bx - 7, gy - 6 + 12 * fl), sprFlame Else _PutImage (bx + 7, gy - 6)-(bx + 13, gy - 6 + 12 * fl), sprFlame
+            _PutImage (bx - 13 * fs, gy - 6)-(bx - 7 * fs, gy - 6 + 12 * fl), sprFlame
         End If
-        If fs > 0 Then _PutImage (bx - 15, gy - 19)-(bx - 7, gy - 6), sprPack Else _PutImage (bx + 7, gy - 19)-(bx + 15, gy - 6), sprPackL
+        _PutImage (bx - 15 * fs, gy - 19)-(bx - 7 * fs, gy - 6), sprPack
     ElseIf vis >= 1 And hero.mode = MODE_WINGS Then
         fl = .35 + .65 * (.5 + .5 * Sin(frameCount / 3)) ' flap
-        If fs > 0 Then _PutImage (bx - 20, gy - 15 - 7 * fl)-(bx - 4, gy - 15 + 7 * fl), sprWingL Else _PutImage (bx + 4, gy - 15 - 7 * fl)-(bx + 20, gy - 15 + 7 * fl), sprWingR
+        _PutImage (bx - 20 * fs, gy - 15 - 7 * fl)-(bx - 4 * fs, gy - 15 + 7 * fl), sprWingL
     End If
 
     ' vis < 1 squeezes the hero into a thin, tall sliver (teleports)
     w = 28 * vis
     h = 28 * (1 + (1 - vis) * .8)
-    ' facing left: the mirrored copies
-    If w >= 1 Then
-        If fs > 0 Then
-            _PutImage (bx - (w / 2 - .5), gy - h)-(bx + (w / 2 - .5), gy - 1), heroImg(f * HERO_SQ + q)
-        Else
-            _PutImage (bx - (w / 2 - .5), gy - h)-(bx + (w / 2 - .5), gy - 1), heroImgL(f * HERO_SQ + q)
-        End If
-    End If
+    ' facing left: swapping the x corners mirrors the image
+    If w >= 1 Then _PutImage (bx - (w / 2 - .5) * fs, gy - h)-(bx + (w / 2 - .5) * fs, gy - 1), heroImg(f * HERO_SQ + q)
     If vis < 1 Then Exit Sub
 
     ' free move: a bobbing arrow when standing in a portal you can enter
@@ -3101,7 +3068,7 @@ End Sub
 Sub pxLayer (c As _Unsigned Long, cv As Single)
     Dim a As Single, keep As Single, outA As Single
     If cv <= 0 Then Exit Sub
-    a = alpha32(c) / 255 * cv
+    a = _Alpha32(c) / 255 * cv
     If a > 1 Then a = 1
     keep = accA * (1 - a)
     outA = a + keep
@@ -3810,7 +3777,7 @@ Sub drawParticles (cx As Long, oy As Long)
             a = particles(i).life / particles(i).maxLife
             c = particles(i).c
             s = particles(i).size
-            Line (particles(i).x - cx - s / 2, particles(i).y + oy - s / 2)-Step(s, s), _RGBA32(_Red32(c), _Green32(c), _Blue32(c), alpha32(c) * a), BF
+            Line (particles(i).x - cx - s / 2, particles(i).y + oy - s / 2)-Step(s, s), _RGBA32(_Red32(c), _Green32(c), _Blue32(c), _Alpha32(c) * a), BF
         End If
     Next
 End Sub
@@ -3826,7 +3793,7 @@ Sub bigText (s As String, cx As Single, cy As Single, scale As Single, c As _Uns
     If Len(s) = 0 Then Exit Sub
     w = _PrintWidth(s): h = _FontHeight
     x = cx - w * scale / 2: y = cy - h * scale / 2
-    a = alpha32(c)
+    a = _Alpha32(c)
     If a >= 224 Then a = 255 Else a = (a \ 32) * 32
     If a = 0 Then Exit Sub
     img = crispText(s, _RGBA32(30, 26, 46, a))
@@ -3852,7 +3819,7 @@ Function crispText& (s As String, c As _Unsigned Long)
     _Source tmp
     For y = 0 To h - 1
         For x = 0 To w - 1
-            If alpha32(Point(x, y)) >= 128 Then PSet (x, y), c
+            If _Alpha32(Point(x, y)) >= 128 Then PSet (x, y), c
         Next
     Next
     _Source 0
@@ -3862,12 +3829,6 @@ Function crispText& (s As String, c As _Unsigned Long)
     If textImg(textNext) <> 0 Then _FreeImage textImg(textNext)
     textImg(textNext) = img: textKey(textNext) = k
     crispText& = img
-End Function
-
-' Alpha (0-255) of a 32-bit colour. qbjs.org's _Alpha32 returns 0-1 (fixed
-' in newer QBJS), so read the top byte directly.
-Function alpha32& (c As _Unsigned Long)
-    alpha32& = (c \ 16777216) And 255
 End Function
 
 Sub putText (s As String, x As Single, y As Single, scale As Single, c As _Unsigned Long)
@@ -4468,7 +4429,8 @@ End Sub
 ' 16-bit mono WAV.
 Sub sndSaveWav (buf() As Single, fileName As String)
     Dim i As Long, v As Long, d As String, h As String, ff As Long
-    ' (appending rather than Mid$(d, ...) = ..., which QBJS can't compile)
+    ' (appending rather than Mid$(d, ...) = MKI$(v): QBJS can't compile a Mid$
+    ' statement with a function call on its right side)
     For i = 0 To UBound(buf)
         v = buf(i) * 32767
         If v > 32767 Then v = 32767
@@ -4503,11 +4465,5 @@ End Function
 Sub sfx (n As Long)
     If muted Or headless Then Exit Sub
     If sounds(n) <= 0 Then Exit Sub
-    ' a copy lets the same sound overlap itself; QBJS releases before
-    ' 2026-10-20 lack _SndPlayCopy, so the browser just restarts the sound
-$If WEB Then
-    _SndPlay sounds(n)
-$Else
-    _SndPlayCopy sounds(n)
-$End If
+    _SndPlayCopy sounds(n) ' a copy lets the same sound overlap itself
 End Sub

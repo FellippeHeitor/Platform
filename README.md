@@ -148,7 +148,8 @@ browser build, with the sounds alongside), `LeapLine-mac.zip` (a signed,
 not notarized `Leap Line.app`; on Linux it makes `LeapLine-linux.zip`
 instead). It also redraws the store art in `itch/art` (cover, banner and
 app icon) with `tools/art.bas`, which uses the game's own sprite code. It needs QB64-PE (`QB64PE=`, default
-`~/git/QB64pe`), a QBJS checkout (`QBJS=`, default `~/git/qbjs`) and node.
+`~/git/QB64pe`), a QBJS checkout (`QBJS=`, default
+`~/git/qbjs`; v0.11.6-beta or later) and node.
 What to fill in on the itch.io page is in `itch/page.md`.
 
 The `.app` runs from its `Contents/Resources` folder, where the WAVs are
