@@ -43,6 +43,7 @@ Const T_GOAL = 16
 Const T_FUEL = 17
 Const T_CROC = 18 ' crocodile, two tiles: the head (right) is always safe, the snout only while shut
 Const T_VINE = 19 ' where a swinging vine hangs from
+Const T_PAD = 20 ' bounce pad, flush with the floor: launches whatever touches its top
 
 ' hero modes
 Const MODE_RUN = 0
@@ -55,6 +56,9 @@ Const RUN_SPEED = 4
 Const GRAVITY = 0.6
 Const JUMP_V = 10.2
 Const CUT_V = 4
+Const PAD_V = 13 ' launch off a bounce pad
+Const PAD_HOLD_V = 16 ' the same with the button held on contact
+Const PAD_LATE = 8 ' ticks after the bounce when a press still makes it a high one
 Const AIR_JUMP_V = 9
 Const MAX_FALL = 12
 Const JET_THRUST = 0.8 ' upward push per tick while the button is held
@@ -107,6 +111,8 @@ Const EV_WINGSOFF = 1024 ' wings worn off
 Const EV_DROP = 2048 ' landed with a jetpack, which drops it
 Const EV_GRAB = 4096 ' caught a vine
 Const EV_LETGO = 8192 ' let go of a vine
+Const EV_BOUNCE = 16384 ' launched by a bounce pad
+Const EV_BIGBOUNCE = 32768 ' ... with the button held (set as well as EV_BOUNCE)
 
 ' sound effects (files in sfx/, see makeSoundIfMissing)
 Const SFX_JUMP = 1
@@ -121,6 +127,8 @@ Const SFX_WIN = 9
 Const SFX_ARRIVE = 10
 Const SFX_STAR = 11 ' 11 .. 18: one per combo step, rising
 Const SFX_VINE = 19 ' caught a vine: a little jungle yell
+Const SFX_BOUNCE = 20
+Const SFX_BIGBOUNCE = 21
 
 ' glow sprite colours
 Const GLOW_CYAN = 1
@@ -169,6 +177,7 @@ Type HeroState
     relOff As Single ' its swing tick minus the world's (see easeVine)
     relSpd As Single ' how fast its swing tick runs, in ticks per tick
     clock As Single ' world time: what drives crocs, toggles and the other vines (see simStep)
+    padTicks As Long ' ticks left to press for a high bounce (see PAD_LATE)
     back As Single ' how far behind the furthest point reached, in ticks of running
 End Type
 
@@ -240,6 +249,8 @@ Const FLOATS = 12 ' "+30" labels rising from collected stars
 Dim Shared floatX(1 To FLOATS) As Single, floatY(1 To FLOATS) As Single
 Dim Shared floatT(1 To FLOATS) As String, floatLife(1 To FLOATS) As Long, floatNext As Long
 Dim Shared sprStar As Long
+Dim Shared sprPad As Long, padC As Long, padR As Long, padFrame As Long ' last pad hit, and when
+Dim Shared padLearned As Long ' has made a high bounce, so no more hints
 
 ' presentation
 Dim Shared themes(0 To 4) As Theme, th As Theme
@@ -264,7 +275,7 @@ Const BIG_SC = 6 ' the big hero: pixels per sprite unit
 Const BIG_ROW0 = (HERO_PAD + 8) * BIG_SC ' rows of the big hero that have
 Const BIG_ROW1 = (HERO_PAD + 30) * BIG_SC ' anything in them
 Const BIG_FEET = 290 ' screen y of the big hero's feet
-Const LOAD_STEPS = 37 ' loadTick calls before the game is ready
+Const LOAD_STEPS = 39 ' loadTick calls before the game is ready
 Const LOAD_MIN = .9 ' seconds the big hero takes to paint, at the least
 Const INTRO_LEN = 1.9 ' seconds
 Dim Shared bigIdle As Long, bigRise As Long, loadDone As Long, paintedRows As Long
@@ -273,7 +284,7 @@ Dim Shared gameState As Long, stateTicks As Long, muted As Long
 Dim Shared deathsTotal As Long, levelDeaths As Long, attempt As Long
 Dim Shared bestPct(1 To 99) As Long, lastPct As Long, deathCause As Long
 Const SND_RATE = 22050 ' sample rate of the generated sounds
-Dim Shared titleLevel As Long, sounds(1 To 19) As Long
+Dim Shared titleLevel As Long, sounds(1 To 21) As Long
 Dim Shared music(0 To 4) As Long ' one looping tune per theme (see makeMusicIfMissing)
 Dim Shared victorySong As Long ' played once on winning a level (see makeVictoryIfMissing)
 Dim Shared popText As String, popHint As String, popLife As Long, popColor As _Unsigned Long
@@ -324,7 +335,7 @@ $End If
 bigRise = makeHeroFrame(6, -.3, BIG_SC)
 rawWrites bigRise, FALSE
 loadTick
-loadSounds ' 25 ticks
+loadSounds ' 27 ticks
 loadProgress
 seedProgress Command$
 titleLevel = 1
@@ -413,9 +424,10 @@ Loop
 ' * diamond (air jump)  F fuel can (+flaps for a jetpack)  T/t alternating spikes
 ' S switch  B barrier
 ' O teleporter  o teleporter exit  J jetpack  W wings  N back to normal
+' P bounce pad (set into the floor)
 ' CC crocodile, two tiles (stand on its jaws while they're shut)  V vine hangs from here
 ' @ start  G goal
-Data 11
+Data 14
 Data "First Steps",0
 Data "......................................................................................................................................................................."
 Data "......................................................................................................................................................................."
@@ -454,6 +466,25 @@ Data "...........................................^..............................
 Data "...@...............^........^^.......##########...^^^...........................#########......#####...##########.^................................G................."
 Data "##################################...########################################...####################...##############################################################"
 Data "##################################...########################################...####################...##############################################################"
+Data "Spring Loaded",0
+Data "...................................................................................................................."
+Data "...................................................................................................................."
+Data "...................................................................................................................."
+Data "...................................................................................................................."
+Data ".............................................................###...................................................."
+Data ".............................................................vvv...................................................."
+Data "...................................................................................................................."
+Data "...................................................................................................................."
+Data "...................................................................................................................."
+Data "...................................................................................................................."
+Data ".......................................##########..................................................................."
+Data ".......................................##########..................................................................."
+Data "...................##########..........##########..................................................................."
+Data "...................##########..........##########..................................................................."
+Data "...................##########..........##########...PPP...PPP......................................................."
+Data "...@...............##########..........##########...###...###...........^......^^....................^....G........."
+Data "###############PP#################PP#############...###...###...############PP##########PP.....#####################"
+Data "#################################################...###...###...##########################.....#####################"
 Data "Plank Walk",1
 Data "...................................................................................................................................................................................."
 Data "...................................................................................................................................................................................."
@@ -511,6 +542,25 @@ Data ".............................................B........T..t......O..####...
 Data "...@............TT.......ttTT................B.....#######################......################..tt..TT............B...B.....G................."
 Data "################################################...#######################......################################################################"
 Data "################################################...#######################......################################################################"
+Data "Lava Springs",2
+Data "....................................###................................................................"
+Data "....................................vvv................................................................"
+Data "......................................................................................................."
+Data "......................................................................................................."
+Data "......................................................................................................."
+Data "......................................................................................................."
+Data "......................................................................................................."
+Data "......................................................................................................."
+Data "...................................................................#####..............^......G........."
+Data "...................................................................vvvvv.......########################"
+Data "................................PPP............................................########################"
+Data "................................###............................................########################"
+Data "................................###............................................########################"
+Data "................................###...........^^...............................########################"
+Data "................................###....############PP..........................########################"
+Data "...@.....^......................###....##############......######PP#######PP...########################"
+Data "#############PP....PPP....PPP...###....##############......#################...########################"
+Data "###############LLLL###LLLL###LLL###LLLL##############LLLLLL#################LLL########################"
 Data "Jungle Crossing",4
 Data "..............................................................................................................................................................................."
 Data "..............................................................................................................................................................................."
@@ -530,6 +580,25 @@ Data "..........................................................................
 Data "...@.......................................................................^^.............................^^.......................^..............^^...........G..............."
 Data "############LLL######..CC..CC..#######...........##############LL######################...CC..CC..###############LLLLLLLLLL################LLL#################################"
 Data "############LLL######..........#######...........##############LL######################...........###############LLLLLLLLLL################LLL#################################"
+Data "Moon Bounce",3
+Data "..............................................................................#................................................."
+Data "..............................................................................#................................................."
+Data "..............................................................................#................................................."
+Data "..............................................................................#................................................."
+Data "..............................................................................#................................................."
+Data "..............................................................................#................................................."
+Data "..................................................*.................S.........#................................................."
+Data "..............................................................................#................................................."
+Data "...........................PPP................................................B................................................."
+Data "...........................###................................................B................................................."
+Data "...........................###................................................B................................................."
+Data "...........................###................................................B................................................."
+Data "......................PPP..###................................................B................................................."
+Data "......................###..###................................................B................................................."
+Data "......................###..###............TT..................................B.......................................G........."
+Data "...@..................###..###....#############PP..........#####PP######################PP.....PPP....PPP..#####################"
+Data "###########PP....PPP..###..###....###############..........###############################.....###....###..#####################"
+Data "#############....###..###..###....###############..........###############################.....###....###..#####################"
 Data "Lift Off",1
 Data "................##############################################################......................................................................"
 Data "........................##......##......##......##......##......##......##.........................................................................."
@@ -1093,6 +1162,17 @@ Sub handleEvents
         spawnParticle cx - 6, by - 2, -.5 + (Rnd - .5) * .6, 1.5 + Rnd, 12, 2 + Rnd * 2, _RGBA32(255, 190, 90, 200)
     End If
     If simEvents And EV_LAND Then squash = .7: dust cx, by, 6
+    If (simEvents And EV_BOUNCE) Or (simEvents And EV_BIGBOUNCE) Then
+        squash = -.6: dust cx, by, 8
+        If simEvents And EV_BOUNCE Then padFrame = frameCount
+        If simEvents And EV_BIGBOUNCE Then
+            ring cx, by, _RGB32(255, 140, 200): sfx SFX_BIGBOUNCE
+            padLearned = TRUE
+        Else
+            sfx SFX_BOUNCE
+            If Not padLearned Then showPopup "BOUNCE!", "press as you hit a pad to go higher", _RGB32(255, 160, 210)
+        End If
+    End If
     If simEvents And EV_GRAB Then squash = .4: sfx SFX_VINE
     If simEvents And EV_LETGO Then squash = -.5: sfx SFX_JUMP
     If simEvents And EV_GEM Then
@@ -1211,6 +1291,7 @@ Sub initHero (h As HeroState)
     h.relSpd = 0
     h.clock = 0
     h.back = 0
+    h.padTicks = 0
 End Sub
 
 ' One tick of the hero, plus the world clock. The world (crocs, toggles,
@@ -1251,7 +1332,7 @@ End Sub
 
 Sub simMove (h As HeroState, held As Long)
     Dim pressed As Long, wasGrounded As Long, prevBottom As Single
-    Dim i As Long, landY As Single, ceilY As Single
+    Dim i As Long, landY As Single, ceilY As Single, bounced As Long
 
     pressed = held And Not h.heldPrev
     h.heldPrev = held
@@ -1293,7 +1374,13 @@ Sub simMove (h As HeroState, held As Long)
             If h.fuel <= 0 Then h.mode = MODE_RUN: h.jumping = FALSE: simEvents = simEvents Or EV_EMPTY
         End If
     Else
-        If h.buffer > 0 And (h.grounded Or h.coyote > 0) Then
+        If pressed And h.padTicks > 0 Then
+            ' a press just after a bounce boosts it
+            h.yv = h.yv - (PAD_HOLD_V - PAD_V)
+            h.padTicks = 0
+            h.buffer = 0
+            simEvents = simEvents Or EV_BIGBOUNCE
+        ElseIf h.buffer > 0 And (h.grounded Or h.coyote > 0) Then
             h.yv = -JUMP_V
             h.buffer = 0
             h.coyote = 0
@@ -1311,6 +1398,7 @@ Sub simMove (h As HeroState, held As Long)
         If Not held And h.jumping And h.yv < -CUT_V Then h.yv = -CUT_V
     End If
     If h.buffer > 0 Then h.buffer = h.buffer - 1
+    If h.padTicks > 0 Then h.padTicks = h.padTicks - 1
 
     ' --- gravity
     If h.mode = MODE_JET Then
@@ -1359,13 +1447,24 @@ Sub simMove (h As HeroState, held As Long)
             End If
             h.jumping = FALSE
             If touchingLava(h, h.x, h.y + 1) Then h.alive = FALSE: h.cause = DIE_LAVA: Exit Sub
+            bounced = onPad(h)
+            If bounced Then
+                ' not a jump: letting go doesn't cut it short, and a press
+                ' made just before touching down is used up by the bounce
+                h.yv = -PAD_V
+                simEvents = (simEvents And Not EV_LAND) Or EV_BOUNCE
+                h.padTicks = PAD_LATE
+                If held Then h.yv = -PAD_HOLD_V: h.padTicks = 0: simEvents = simEvents Or EV_BIGBOUNCE
+                h.grounded = FALSE
+                h.buffer = 0
+            End If
         End If
     Else
         ceilY = findCeiling(h)
-        If ceilY >= 0 Then h.y = ceilY: h.yv = 0
+        If ceilY >= 0 Then h.y = ceilY: h.yv = 0: h.padTicks = 0
     End If
 
-    If h.grounded Then
+    If h.grounded Or bounced Then
         h.coyote = 0
     ElseIf wasGrounded And Not h.jumping Then
         h.coyote = COYOTE_TICKS ' just walked off a ledge
@@ -1503,7 +1602,7 @@ End Function
 Function isSolid& (h As HeroState, c As Long, r As Long)
     Dim t As Long
     t = tileAt(c, r)
-    isSolid& = (t = T_GROUND) Or (t = T_LAVA) Or (t = T_CROC)
+    isSolid& = (t = T_GROUND) Or (t = T_LAVA) Or (t = T_CROC) Or (t = T_PAD)
     If t = T_BARRIER Then isSolid& = ((h.openMask And 2 ^ gemIndex(c, r)) = 0) ' tileAt said c, r is on the map
 End Function
 
@@ -1539,6 +1638,20 @@ Function findFloor! (h As HeroState, prevBottom As Single, newBottom As Single)
                 t = tileAt(c, r)
                 If isSolid(h, c, r) Or t = T_PLANK Then findFloor! = top: Exit Function
             Next
+        End If
+    Next
+End Function
+
+' Is there a bounce pad right under the hero's feet? (Any overlap will do.)
+Function onPad& (h As HeroState)
+    Dim c As Long, r As Long
+    onPad& = FALSE
+    r = Int((h.y + HERO_H + .5) / TILE)
+    For c = Int(h.x / TILE) To Int((h.x + HERO_W - .01) / TILE)
+        If tileAt(c, r) = T_PAD Then
+            onPad& = TRUE
+            padC = c: padR = r
+            Exit Function
         End If
     Next
 End Function
@@ -1719,6 +1832,7 @@ Sub loadLevel (n As Long)
                         nVines = nVines + 1
                         vineAX(nVines) = c * TILE + TILE / 2: vineAY(nVines) = r * TILE
                     End If
+                Case "P": tiles(c, r) = T_PAD
                 Case "S": tiles(c, r) = T_SWITCH
                 Case "B": tiles(c, r) = T_BARRIER
                 Case "O": tiles(c, r) = T_TELEIN
@@ -1764,8 +1878,9 @@ End Sub
 Sub placeStars
     Dim c As Long, r As Long, pathRow As Long, best As Long, gapStart As Long
     Dim c0 As Long, c1 As Long, i As Long, n As Long, h As Long, rr As Long
-    Dim t As Single, lastC As Long, m As Long
+    Dim t As Single, lastC As Long, m As Long, reach As Long, lastPad As Long
     nStars = 0
+    lastPad = -100
     lastC = -100 ' column of the last star placed: keep them STAR_GAP apart
     c0 = Int(startX / TILE) + 3
     c1 = Int(goalX / TILE) - 1
@@ -1773,9 +1888,14 @@ Sub placeStars
     gapStart = -1
     For c = Int(startX / TILE) To c1
         best = -1
+        reach = 3 ' tiles up; a bounce pad just before takes you higher
+        For r = 1 To ROWS - 1
+            If tileAt(c, r) = T_PAD Then lastPad = c
+        Next
+        If c - lastPad <= 8 Then reach = 7
         For r = 1 To ROWS - 1
             If floorCell(c, r) Then
-                If r >= pathRow - 3 Then
+                If r >= pathRow - reach Then
                     If best < 0 Then
                         best = r
                     ElseIf Abs(r - pathRow) < Abs(best - pathRow) Then
@@ -2386,11 +2506,15 @@ Sub bakeLevel
                     Next
                     If tileAt(c - 1, r) <> T_GROUND Then Line (x, y)-Step(2, TILE - 1), shade(th.ground, 1.15), BF
                     If tileAt(c + 1, r) <> T_GROUND Then Line (x + TILE - 3, y)-Step(2, TILE - 1), th.groundDark, BF
-                    If tileAt(c, r - 1) <> T_GROUND Then
+                    If tileAt(c, r - 1) <> T_GROUND And tileAt(c, r - 1) <> T_PAD Then
                         Line (x, y)-Step(TILE - 1, 6), th.grass, BF
                         Line (x, y)-Step(TILE - 1, 1), shade(th.grass, 1.25), BF
                         Line (x, y + 7)-Step(TILE - 1, 1), shade(th.grass, .7), BF
                     End If
+                Case T_PAD
+                    ' the socket; the pad itself moves (see drawDynamicTiles)
+                    Line (x, y + 10)-Step(TILE - 1, TILE - 11), th.ground, BF
+                    Line (x, y + 6)-Step(TILE - 1, 10), shade(th.groundDark, .6), BF
                 Case T_PLANK
                     Line (x, y)-Step(TILE - 1, 7), _RGB32(150, 98, 54), BF
                     Line (x, y)-Step(TILE - 1, 1), _RGB32(196, 140, 84), BF
@@ -2537,6 +2661,11 @@ Sub drawDynamicTiles (cx As Long, oy As Long)
                     Case T_CROC
                         ' one sprite per croc, drawn from its left tile
                         If tileAt(c - 1, r) <> T_CROC Then _PutImage (x - 2, y - 20), sprCroc(crocFrame)
+                    Case T_PAD
+                        ' pressed in by the hero, then wobbles back
+                        b = 0: p = frameCount - padFrame
+                        If padFrame > 0 And r = padR And Abs(c - padC) <= 1 And p < 30 Then b = 6 * Exp(-p / 7) * Cos(p * .55)
+                        _PutImage (x, y + Int(b)), sprPad
                     Case T_SWITCH
                         If (hero.openMask And 2 ^ gemIndex(c, r)) = 0 Or gameState = ST_TITLE Then
                             p = 1 + Sin(frameCount / 9) * .1
@@ -2925,6 +3054,7 @@ Sub initSprites
     sprPortal = makePortal
     sprBarrier = makeBarrier
     sprFuel = makeFuel
+    sprPad = makePad: rawWrites sprPad, FALSE
     sprStar = makeStar: rawWrites sprStar, FALSE
     glow(GLOW_CYAN) = makeGlow(_RGB32(120, 230, 255))
     glow(GLOW_ORANGE) = makeGlow(_RGB32(255, 150, 60))
@@ -3529,6 +3659,27 @@ Function makeSwitch& (onState As Long)
     makeSwitch& = img
 End Function
 
+' Bounce pad: a rubber cap with a highlight and an up arrow.
+Function makePad&
+    Dim img As Long, px As Long, py As Long, X As Single, Y As Single, d As Single
+    img = newSprite(TILE, 13)
+    For py = 0 To 12
+        For px = 0 To TILE - 1
+            X = px + .5: Y = py + .5
+            pxBegin
+            d = sdBox(X, Y, 12.5, 6, 12, 5.5, 4)
+            pxLayer _RGB32(110, 20, 70), cov(d)
+            pxLayer mixColor(_RGB32(255, 140, 200), _RGB32(214, 50, 130), (Y - 1) / 10), cov(d + 1.2)
+            pxLayer _RGBA32(255, 255, 255, 150), cov(sdBox(X, Y, 12.5, 2.4, 8, .7, .7))
+            setPoly3 8, 9, 17, 9, 12.5, 4.5
+            pxLayer _RGB32(255, 245, 250), cov(sdPoly(X, Y))
+            pxEnd px, py
+        Next
+    Next
+    _Dest 0
+    makePad& = img
+End Function
+
 ' Fuel can: red jerrycan with a cap and a pale label band.
 Function makeFuel&
     Dim img As Long, px As Long, py As Long, X As Single, Y As Single, d As Single
@@ -3876,14 +4027,15 @@ End Sub
 ' A missing file just means that effect stays silent.
 
 Sub loadSounds
-    Dim names(1 To 19) As String, i As Long
+    Dim names(1 To 21) As String, i As Long
     names(1) = "jump": names(2) = "airjump": names(3) = "flap"
     names(4) = "gem": names(5) = "switch": names(6) = "teleport"
     names(7) = "mode": names(8) = "die": names(9) = "win"
     names(10) = "arrive"
     For i = 1 To 8: names(SFX_STAR + i - 1) = "star" + LTrim$(Str$(i)): Next
     names(SFX_VINE) = "vine"
-    For i = 1 To 19
+    names(SFX_BOUNCE) = "bounce": names(SFX_BIGBOUNCE) = "bigbounce"
+    For i = 1 To 21
 $If WEB Then
 $Else
         makeSoundIfMissing names(i)
@@ -3985,6 +4137,10 @@ Sub makeSoundIfMissing (n As String)
         Case "vine"
             ' a quick Arabic-sounding yell: A > E... > G < D > E, slurred
             sndNew buf(), .87: sndSlur buf(), "A4:.06 E5:.32 G5:.07 D5:.07 E5:.25", .13
+        Case "bounce"
+            sndNew buf(), .22: sndVoice buf(), 180, 620, 0, .2, .24: sndVoice buf(), 360, 1240, .02, .12, .05
+        Case "bigbounce"
+            sndNew buf(), .32: sndVoice buf(), 180, 930, 0, .3, .24: sndVoice buf(), 360, 1860, .02, .2, .06
         Case "win"
             sndNew buf(), .7: sndVoice buf(), 523, 523, 0, .25, .14: sndVoice buf(), 659, 659, .1, .25, .14
             sndVoice buf(), 784, 784, .2, .25, .14: sndVoice buf(), 1046, 1046, .3, .38, .14

@@ -29,16 +29,17 @@ The game is `mrJumpS.bas`.
   and **F** toggles free move (walk with the arrows, Space jumps, Up enters
   portals)
 
-## 11 levels, 5 themes
+## 14 levels, 5 themes
 
 The first levels add one idea at a time: steps and gaps, spikes and low
 ceilings, planks you can jump up through, diamonds that give you one extra
-jump in mid-air (over lava, of course), switches that drop barriers, and
+jump in mid-air (over lava, of course), bounce pads (press as you hit one
+to go higher), switches that drop barriers, and
 teleporters.
 
 ![Diamond Skies](forum-post/02-diamond-skies.png)
 
-Level 6, **Jungle Crossing**, is a nod to Atari 2600's Pitfall. You grab 
+Level 8, **Jungle Crossing**, is a nod to Atari 2600's Pitfall. You grab 
 vines by touching their tips and let go with a press, and you hop across
 crocodiles. A croc's head is always safe to stand on, but its snout only
 while the jaws are shut. Mind the tar pits. You can hang on a vine as long

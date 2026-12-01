@@ -11,8 +11,8 @@ Build the uploads with `tools/release.sh`; they land in `dist/`.
 - Rule 6: "Old games are not accepted as entries. Old games are games which
   were released before this jam starts." Keep the project as **Draft** (or
   **Restricted**) until the jam starts, then make it Public and submit.
-- Pick one of the three themes announced at the start and fill in
-  `THEME` below (rule 5).
+- Announced themes: Lines & Dots, Bouncing, Chasing. Chosen: **Bouncing**
+  (rule 5: also state it when submitting).
 
 ## Project settings
 
@@ -54,9 +54,9 @@ Build the uploads with `tools/release.sh`; they land in `dist/`.
 
 **Tap to hop, hold to jump higher. Don't stop, don't fall.**
 
-Leap Line is a small one-button platformer. The hero runs by itself and the only thing you control is the jump: a tap gives a short hop, holding gives a higher jump. The 11 levels are hand-made and the same every time, so you learn each one by dying and trying again. Retrying is instant, and the game shows how far you got.
+Leap Line is a small one-button platformer. The hero runs by itself and the only thing you control is the jump: a tap gives a short hop, holding gives a higher jump. The 14 levels are hand-made and the same every time, so you learn each one by dying and trying again. Retrying is instant, and the game shows how far you got.
 
-**Jam theme:** THEME
+**Jam theme:** Bouncing (bounce pads launch the hero; press as you hit one to go higher)
 **Made with:** QB64 Phoenix Edition and QBJS (the same BASIC source runs in both)
 
 ### Controls
@@ -69,8 +69,9 @@ Leap Line is a small one-button platformer. The hero runs by itself and the only
 
 ### What's in it
 
-- 11 levels across 5 themes: meadow, dusk, desert, night and jungle
+- 14 levels across 5 themes: meadow, dusk, desert, night and jungle
 - Spikes, low ceilings, planks you can jump up through, diamonds that give you one extra jump in mid-air, switches, teleporters
+- Bounce pads: press as you hit one for a high bounce
 - A jungle level with swinging vines and crocodiles
 - Jetpack and wings power-ups in the last five levels
 - After each death, a dotted line marks where your last attempt ended

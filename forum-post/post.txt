@@ -18,12 +18,12 @@ Leap Line is a small one-button platformer. The hero runs by itself and the only
 [*]On the title screen, [b]Left/Right[/b] picks any level you've already played
 [/list]
 
-[b]11 levels, 5 themes[/b]
-The first levels add one idea at a time: steps and gaps, spikes and low ceilings, planks you can jump up through, diamonds that give you one extra jump in mid-air (over lava, of course), switches that drop barriers, and teleporters.
+[b]14 levels, 5 themes[/b]
+The first levels add one idea at a time: steps and gaps, spikes and low ceilings, planks you can jump up through, diamonds that give you one extra jump in mid-air (over lava, of course), bounce pads (press as you hit one to go higher), switches that drop barriers, and teleporters.
 
 [img]https://raw.githubusercontent.com/FellippeHeitor/Platform/master/forum-post/02-diamond-skies.png[/img]
 
-Level 6, [b]Jungle Crossing[/b], is a nod to the jungle adventures we played on the Atari 2600. You grab vines by touching their tips and let go with a press, and you hop across crocodiles. A croc's head is always safe to stand on, but its snout only while the jaws are shut. Mind the tar pits.
+Level 8, [b]Jungle Crossing[/b], is a nod to the jungle adventures we played on the Atari 2600. You grab vines by touching their tips and let go with a press, and you hop across crocodiles. A croc's head is always safe to stand on, but its snout only while the jaws are shut. Mind the tar pits.
 
 [img]https://raw.githubusercontent.com/FellippeHeitor/Platform/master/forum-post/03-jungle-vine.png[/img]
 [img]https://raw.githubusercontent.com/FellippeHeitor/Platform/master/forum-post/04-jungle-crocs.png[/img]
