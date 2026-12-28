@@ -333,6 +333,19 @@ $Else
 $End If
 Screen _NewImage(SW, SH, 32)
 _Title "Leap Line"
+' The program's icon, made from itch/art/icon.png by tools/icon.sh. (QBJS has no
+' _Icon, and the level checker and tools/art.bas don't need one. One chain of
+' $ElseIfs, as QBJS can't nest them.)
+$If WEB Then
+$ElseIf HEADLESS = 1 Then
+$ElseIf ART = 1 Then
+$ElseIf MACOSX Then
+    $ExeIcon:'./itch/art/icon.icns'
+    _Icon
+$Else
+    $ExeIcon:'./itch/art/icon.ico'
+    _Icon
+$End If
 ' the loading screen paints the big hero as the steps below call loadTick
 bigIdle = heroCanvas(BIG_SC)
 _Dest 0

@@ -166,6 +166,12 @@ how far a player who never presses gets:
 
 Run it after editing a level.
 
+## Program icon
+
+Native builds embed `itch/art/icon.icns` (macOS) or `itch/art/icon.ico`
+(Windows and Linux), so compiling needs that folder next to `mrJumpS.bas`. Both
+are made from `itch/art/icon.png` by `tools/icon.sh`.
+
 ## Releasing on itch.io
 
     tools/release.sh 1.0
