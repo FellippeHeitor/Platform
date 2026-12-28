@@ -4871,7 +4871,7 @@ Function sfxPath$ (n As String)
     sfxPath$ = "sfx/" + f
 $If WEB Then
     If Not _FileExists(sfxPath$) Then
-        sfxPath$ = "https://cdn.jsdelivr.net/gh/FellippeHeitor/Platform@a9b94e480af13ef1c14eb6396790e459e99b14fc/sfx/" + f
+        sfxPath$ = "https://cdn.jsdelivr.net/gh/FellippeHeitor/Platform@4c59b6c0d52d8fe1e21951b20c31c771c43e29f4/sfx/" + f
     End If
 $End If
 End Function
