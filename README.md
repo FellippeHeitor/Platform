@@ -29,7 +29,7 @@ The game is `mrJumpS.bas`.
   and **F** toggles free move (walk with the arrows, Space jumps, Up enters
   portals)
 
-## 15 levels, 6 themes
+## 17 levels, 6 themes
 
 The first levels add one idea at a time: steps and gaps, spikes and low
 ceilings, planks you can jump up through, diamonds that give you one extra
@@ -58,9 +58,15 @@ limited time:
   fuel than holds.
 - **Wings**: jump in mid-air as often as you like, for 2.5 seconds.
 
-The finale, **Mirror Ball**, is a disco laid out on the beat of its song:
-every jump falls on a beat, bounces take a beat and a half, the spikes swap
-every two beats, and the lights come on with the kick drum.
+The last three levels are a disco, laid out on the beat of one song: every
+jump falls on a beat, bounces take a beat and a half, the spikes swap every two
+beats, and the lights follow the drums.
+
+- **Mirror Ball** starts with the song and gets going with the kick drum.
+- **Two Left Feet** is about the swapping spikes: some you hop, some you trust
+  to drop just as you get there.
+- **Last Dance** brings back wings, diamonds, a switch and bounce pads. When
+  the drums stop, hold your nerve: they come back under your feet.
 
 Every pickup (diamonds, fuel cans, jetpack, wings) can be collected once per
 attempt.
@@ -99,7 +105,8 @@ getting further.
 
 Levels you've played and your best percentage on each are kept in
 `leapline.log` next to the game, one `name|best` line per level. Only those
-levels can be picked on the title screen. Delete the file to start over. In
+levels, and the one after a level you've beaten, can be picked on the title
+screen. Delete the file to start over. In
 QBJS it lasts only as long as the page.
 
 If you've already beaten some levels (say on another computer), run
@@ -115,11 +122,19 @@ there, so only the executable needs to be shipped. To change a sound, edit
 its numbers, delete its file and run the game.
 
 The disco song is a whole tune, too long to make at startup, so it's shipped as
-`sfx/music5.mp3`. Without that file the level is silent. Its source is
+`sfx/music5.mp3`, with two cuts of it for the later disco levels: `music6.mp3`
+(beats 104 to 264) and `music7.mp3` (beat 264 to the end), as QBJS can't start a
+sound part-way. Without those files the levels are silent. The source is
 `sfx/hungup.chip`: to change it, open that in
 [Chiptune Composer](https://github.com/FellippeHeitor/chiptune-composer) and
-export it as MP3 again. The level is laid out for 125 beats a minute, with the
-constants near the top of `mrJumpS.bas` (`BEAT_TICKS`, `DROP_BEAT`...).
+export it as MP3 again, then remake the cuts (a beat is 10584 samples, and the
+extra 528 make up for the MP3 encoder's delay):
+
+    ffmpeg -i sfx/music5.mp3 -af "atrim=start_sample=1101264:end_sample=2794704,asetpts=PTS-STARTPTS" -c:a libmp3lame -q:a 4 sfx/music6.mp3
+    ffmpeg -i sfx/music5.mp3 -af "atrim=start_sample=2794704,asetpts=PTS-STARTPTS" -c:a libmp3lame -q:a 4 sfx/music7.mp3
+
+The levels are laid out for 125 beats a minute, with the constants near the top
+of `mrJumpS.bas` (`BEAT_TICKS`, `DROP_BEAT`...).
 
 QBJS can't write files, so in the browser the game loads the committed files
 from this repository through jsDelivr (pinned to a commit in `sfxPath`;
@@ -129,8 +144,8 @@ project are used first if present.
 ## Making levels
 
 Levels are `DATA` lines near the top of `mrJumpS.bas`: a name, a theme
-number (0 meadow, 1 dusk, 2 desert, 3 night, 4 jungle, 5 disco), then 18 rows of
-text, one character per 25px tile. The key is in the comment above the data.
+number (0 meadow, 1 dusk, 2 desert, 3 night, 4 jungle, 5 to 7 disco in
+violet, blue and red), then 18 rows of text, one character per 25px tile. The key is in the comment above the data.
 
 ## Checking that levels can be beaten
 

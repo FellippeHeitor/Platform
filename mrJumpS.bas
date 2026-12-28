@@ -71,11 +71,14 @@ Const STEP_TOL = 7
 Const HERO_W = 14
 Const HERO_H = 20
 Const TOGGLE_TICKS = 50
-Const DISCO = 5 ' the disco theme, whose level runs in time with its song:
+Const DISCO = 5 ' the first disco theme; it and later ones run in time with their song:
 Const BEAT_TICKS = 28.8 ' 125 beats a minute, so 115.2 pixels of running per beat
-Const DROP_BEAT = 24 ' when the kick drum comes in, and the lights with it
+Const DROP_BEAT = 24 ' Mirror Ball: when the kick drum comes in, and the lights with it
 Const CUT_BEAT = 71.25 ' the song holds its breath here, until
 Const VERSE_BEAT = 72 ' the verse, which is where the goal is
+Const STOP_BEAT = 60 ' the other two: the drums stop here, and the lights go out, until
+Const BACK_BEAT = 64 ' they come back
+Const LAST_THEME = 7
 Const MAX_GEMS = 30 ' one-time pickups (diamonds, fuel cans, power-ups) per level
 Const JET_FUEL = 150 ' ticks of thrust in a fresh jetpack (2.5 s held)
 Const FUEL_CAN = 75 ' ticks of thrust added by a fuel can
@@ -259,7 +262,7 @@ Dim Shared sprPad As Long, padC As Long, padR As Long, padFrame As Long ' last p
 Dim Shared padLearned As Long ' has made a high bounce, so no more hints
 
 ' presentation
-Dim Shared themes(0 To 5) As Theme, th As Theme
+Dim Shared themes(0 To LAST_THEME) As Theme, th As Theme
 Dim Shared levelImg As Long, skyImg As Long, farImg As Long, nearImg As Long
 Const HERO_SQ = 7 ' squash steps per pose, -0.6 .. 0.6
 Dim Shared heroImg(0 To 9 * HERO_SQ - 1) As Long, sprPack As Long
@@ -279,7 +282,7 @@ Const BIG_SC = 6 ' the big hero: pixels per sprite unit
 Const BIG_ROW0 = (HERO_PAD + 8) * BIG_SC ' rows of the big hero that have
 Const BIG_ROW1 = (HERO_PAD + 30) * BIG_SC ' anything in them
 Const BIG_FEET = 290 ' screen y of the big hero's feet
-Const LOAD_STEPS = 40 ' loadTick calls before the game is ready
+Const LOAD_STEPS = 42 ' loadTick calls before the game is ready
 Const LOAD_MIN = .9 ' seconds the big hero takes to paint, at the least
 Const INTRO_LEN = 1.9 ' seconds
 Dim Shared bigIdle As Long, bigRise As Long, loadDone As Long, paintedRows As Long
@@ -289,7 +292,7 @@ Dim Shared deathsTotal As Long, levelDeaths As Long, attempt As Long
 Dim Shared bestPct(1 To 99) As Long, lastPct As Long, deathCause As Long
 Const SND_RATE = 22050 ' sample rate of the generated sounds
 Dim Shared titleLevel As Long, sounds(1 To 21) As Long
-Dim Shared music(0 To 5) As Long ' one looping tune per theme (see makeMusicIfMissing)
+Dim Shared music(0 To LAST_THEME) As Long ' one looping tune per theme (see makeMusicIfMissing)
 Dim Shared tuneRestart As Long ' the disco song must start over with the attempt
 Dim Shared discoTicks As Long ' since the disco song started (see discoBeat)
 Const BEAM_W = 300, BEAM_H = 400
@@ -347,7 +350,7 @@ $End If
 bigRise = makeHeroFrame(6, -.3, BIG_SC)
 rawWrites bigRise, FALSE
 loadTick
-loadSounds ' 28 ticks
+loadSounds ' 30 ticks
 loadProgress
 seedProgress Command$
 titleLevel = 1
@@ -431,7 +434,7 @@ Loop
 ' LEVEL DATA
 '=============================================================================
 ' Level data: count, then per level: name, theme (0 meadow, 1 dusk, 2 desert,
-' 3 night, 4 jungle, 5 disco), 18 rows (top to bottom).
+' 3 night, 4 jungle, 5 to 7 disco), 18 rows (top to bottom).
 ' . empty  # ground  = plank (one-way)  ^ spike  v hanging spike  L lava
 ' * diamond (air jump)  F fuel can (+flaps for a jetpack)  T/t alternating spikes
 ' S switch  B barrier
@@ -439,7 +442,7 @@ Loop
 ' P bounce pad (set into the floor)
 ' CC crocodile, two tiles (stand on its jaws while they're shut)  V vine hangs from here
 ' @ start  G goal
-Data 15
+Data 17
 Data "First Steps",0
 Data "......................................................................................................................................................................."
 Data "......................................................................................................................................................................."
@@ -729,6 +732,48 @@ Data "......................................................................####
 Data "...@....................^..................^.................##################...###############..........^...................................^^.................tt.TT....TT.tt....tt.TT..................................######....................^........^...............................................#####################..#######################"
 Data "###############################################################################...###############..###############PPP...PPP...PPP...####################...##################################..............................######.........###########################PPP...PPP....PPP....PPP..############PPP######################..#######################"
 Data "###############################################################################...###############..##################...###...###...####################...##################################..............................######.........##############################...###....###....###..#####################################..#######################"
+' The same way, to the next verse (from beat 104 of the song): the song stops on
+' beat 60 for four beats, and the goal is where it comes back.
+Data "Two Left Feet",6
+Data ".....................................................................................................................................................................................................#...#....#....................................................................................................."
+Data ".....................................................................................................................................................................................................#...#....#....................................................................................................."
+Data ".....................................................................................................................................................................................................#...#....#....................................................................................................."
+Data ".....................................................................................................................................................................................................#...#....#....................................................................................................."
+Data ".............................................................................................................................................##################......................................#...#....#....................................................................................................."
+Data ".............................................................................................................................................##################......................................#...#....#....................................................................................................."
+Data ".............................................................................................................................................vvvvvvvvvvvvvvvvvv......................................v...v....v....................................................................................................."
+Data ".................................................................................................tt.tt.....t........................................................................................................................................................................................................"
+Data "..............................................................................................################............................................................................................................................................................tt........................................"
+Data "..............................................................................................################.................................^...^....^....^.....................................*....*....*..........................................................########...................................."
+Data ".........................................................................................===.........................................#################################....t..............................................TT.............................................########...................................."
+Data ".....................................................................................................................................#################################...======....T.............................############.......................................===............................................."
+Data "....................................................................................====..........................................................................................=======........................############......................................................................................."
+Data "...........................................................................................................................................................................................#######...............############............................=========.................................................."
+Data "................................................................................===..................................^......^..............................................................#######...............############.......^......^......^................................................................."
+Data "...@...........^........^.......TT.TT.....tt.tt.....t........T.......TTT.............................................#......#..............................................................#######...............############.......#......#......#......................................^....^...^....^^.G........."
+Data "###############################################################################..................................PPP.#..PPP.#.PPP..........................................................#######...............############..PPP..#.PPP..#.PPP..#PPP............................##################################"
+Data "###############################################################################..................................###.#..###.#.###..........................................................#######...............############..###..#.###..#.###..####............................##################################"
+' And to the bridge (from beat 264): the drums stop on beat 60, and the first pad
+' of the finale is where they come back.
+Data "Last Dance",7
+Data "......................................................................................#....#...#....................................................................B..................................................#....#....................................................................................................................................#....#...#.........................................#...#....#.........................................."
+Data "......................................................................................#....#...#....................................................................B..................................................#....#....................................................................................................................................v....v...v.........................................#...#....#.........................................."
+Data "......................................................................................v....v...v....................................................................B..................................................#....#.......................................................................................................................................................................................#...#....#.........................................."
+Data "....................................................................................................................................................................B..................................................#....#.......................................................................................................................................................................................#...#....#.........................................."
+Data "....................................................................................................................................................................B..................................................#....#.......................................................................................................................................................................................#...#....#.........................................."
+Data "....................................................................................................................................................................B..................................................v....v.......................................................................................................................................................................................v...v....v.........................................."
+Data "..........................................................................................................................##################........................B..................................................................................................................................................................................................................................................................................................."
+Data "..........................................................................................................................##################........................B............................................................................................................................................................................tt.tt...W.............................................................................................................."
+Data "......................................................................^.......W...........................................vvvvvvvvvvvvvvvvvv.............S..........B.................................................*....*.................................................................................................................##################.........................T..........................*...*....*..........................................."
+Data "..........................................................#########################................#######..........................................................B........................................................................................................................................................................##################................################........................................................................."
+Data "..........................................................#########################................#######....T.....................................................B....................................................................................................................................................................===...................................################....T...................................................................."
+Data ".............................................................................................................======.........^....^....^...^....TT.TT................B.......................................t.....................................................................................................................................................................................======....t..........................................................."
+Data "......................................................................................................................####################################################.......................###################............#######....T.................................................................................==========....................................................................======...................................^......^^.G........."
+Data "......................................................................................................................####################################################.......................###################............#######..=======....t.............................................................................................................................................................................###########..#########################"
+Data "...........................................^.......^......................................................................................................................................^........................................................======....T................................................^.....^.............................................................................................................###########..#########################"
+Data "...@...........^........T......^...........#.......#......................................................................................................................................#.................................................................======..........^......^.....tt.ttt....TT.TT......#.....#.............................................................................................................###########..#########################"
+Data "####################################...PPP.#..PPP..#PPP....................................................................................................................########...PPP.#.PPP......................................................................#####################################PPP.#PPP..#.PPP.........................................................................................................###########..#########################"
+Data "####################################...###.#..###..####....................................................................................................................########...###.#.###......................................................................########################################.####..#.###.........................................................................................................###########..#########################"
 
 '=============================================================================
 ' GAME FLOW
@@ -861,7 +906,7 @@ Sub resetAttempt
     initHero hero
     simTick = 0
     discoTicks = 0
-    tuneRestart = (levelTheme = DISCO)
+    tuneRestart = (levelTheme >= DISCO)
     resetStars
     squash = 0
     teleT = 0
@@ -871,7 +916,7 @@ Sub resetAttempt
     gameState = ST_PLAY
 End Sub
 
-' Title screen: step to the next level you've already played.
+' Title screen: step to the next level you've already played, or can play next.
 Sub pickLevel (dirn As Long)
     Dim n As Long
     n = titleLevel + dirn
@@ -881,16 +926,20 @@ Sub pickLevel (dirn As Long)
     Loop
 End Sub
 
-Function unlockedCount&
+Function playedCount&
     Dim n As Long, k As Long
     For n = 1 To levelCount
-        If levelUnlocked(n) Then k = k + 1
+        If n = 1 Or progIndex(levelNames(n)) > 0 Then k = k + 1
     Next
-    unlockedCount& = k
+    playedCount& = k
 End Function
 
+' Beating a level unlocks the next, even one added since you beat it.
 Function levelUnlocked& (n As Long)
     levelUnlocked& = (n = 1) Or (progIndex(levelNames(n)) > 0)
+    If n > 1 Then
+        If bestPct(n - 1) = 100 Then levelUnlocked& = TRUE
+    End If
 End Function
 
 Function progIndex& (nm As String)
@@ -1711,7 +1760,7 @@ End Function
 
 ' How long alternating spikes stay up: two beats at the disco.
 Function toggleLen!
-    If levelTheme = DISCO Then toggleLen! = BEAT_TICKS * 2 Else toggleLen! = TOGGLE_TICKS
+    If levelTheme >= DISCO Then toggleLen! = BEAT_TICKS * 2 Else toggleLen! = TOGGLE_TICKS
 End Function
 
 Function toggleUp& (t As Long)
@@ -2209,6 +2258,18 @@ Sub initThemes
     themes(5).ground = _RGB32(50, 36, 78): themes(5).groundDark = _RGB32(30, 20, 52)
     themes(5).grass = _RGB32(250, 190, 255): themes(5).water = _RGB32(46, 14, 74)
     themes(5).disco = TRUE
+    ' 6 disco, blue
+    themes(6).skyTop = _RGB32(4, 14, 44): themes(6).skyBottom = _RGB32(16, 78, 116)
+    themes(6).hillFar = _RGB32(28, 88, 120): themes(6).hillNear = _RGB32(6, 20, 42)
+    themes(6).ground = _RGB32(28, 50, 86): themes(6).groundDark = _RGB32(16, 30, 58)
+    themes(6).grass = _RGB32(180, 240, 255): themes(6).water = _RGB32(10, 38, 78)
+    themes(6).disco = TRUE
+    ' 7 disco, red and gold
+    themes(7).skyTop = _RGB32(40, 6, 14): themes(7).skyBottom = _RGB32(136, 48, 26)
+    themes(7).hillFar = _RGB32(130, 60, 36): themes(7).hillNear = _RGB32(40, 10, 16)
+    themes(7).ground = _RGB32(84, 36, 42): themes(7).groundDark = _RGB32(54, 20, 28)
+    themes(7).grass = _RGB32(255, 222, 150): themes(7).water = _RGB32(80, 18, 22)
+    themes(7).disco = TRUE
 End Sub
 
 ' Hero frames, drawn smooth like the other sprites. Poses 0-5 run, 6 jump,
@@ -2658,8 +2719,9 @@ Function discoBeat!
     discoBeat! = discoTicks / BEAT_TICKS
 End Function
 
-' The lights are off while only the clock ticks, come on with the kick drum,
-' and go out for the breath the song takes before the verse. On the title
+' The lights follow the drums. At Mirror Ball they're off while only the clock
+' ticks, come on with the kick drum, and go out for the breath the song takes
+' before the verse; the other two go dark while the drums stop. On the title
 ' screen they're always on.
 Function discoLights&
     Dim b As Single
@@ -2667,7 +2729,16 @@ Function discoLights&
     ' (TRUE, not the comparison itself: in QBJS that can be 1, and Not 1 is true)
     discoLights& = FALSE
     If gameState <> ST_PLAY And gameState <> ST_DEAD Then discoLights& = TRUE
-    If b >= DROP_BEAT And (b < CUT_BEAT Or b >= VERSE_BEAT) Then discoLights& = TRUE
+    If levelTheme = DISCO Then
+        If b >= DROP_BEAT And (b < CUT_BEAT Or b >= VERSE_BEAT) Then discoLights& = TRUE
+    ElseIf b < STOP_BEAT Or b >= BACK_BEAT Then
+        discoLights& = TRUE
+    End If
+End Function
+
+' When the lights come on with a flash.
+Function flashBeat!
+    If levelTheme = DISCO Then flashBeat! = DROP_BEAT Else flashBeat! = BACK_BEAT
 End Function
 
 Function discoColor~& (k As Long, a As Long)
@@ -2690,7 +2761,7 @@ Sub bakeDisco
         x = i * 200
         For k = 0 To 4
             r = 92 - k * 16
-            c = mixColor(discoColor(k * 2, 255), th.skyBottom, .72)
+            c = mixColor(discoColor(k * 2 + levelTheme, 255), th.skyBottom, .72)
             If k = 4 Then c = shade(th.skyBottom, .6)
             fillCircle x, 250, r, c
             Line (x - r, 250)-(x + r, SH - 1), c, BF
@@ -2840,9 +2911,9 @@ Sub drawDisco (cx As Long)
 
     If Not lights Then
         Line (0, 0)-(SW - 1, SH - 1), _RGBA32(6, 2, 16, 150 - 35 * pulse), BF
-    ElseIf b >= DROP_BEAT And b < DROP_BEAT + 2 And gameState = ST_PLAY Then
+    ElseIf b >= flashBeat And b < flashBeat + 2 And gameState = ST_PLAY Then
         ' the drop: one flash as the lights come on
-        Line (0, 0)-(SW - 1, SH - 1), _RGBA32(255, 235, 255, 150 * Exp(-(b - DROP_BEAT) * 3)), BF
+        Line (0, 0)-(SW - 1, SH - 1), _RGBA32(255, 235, 255, 150 * Exp(-(b - flashBeat) * 3)), BF
     End If
 End Sub
 
@@ -4241,7 +4312,7 @@ Sub drawTitle
     ElseIf bestPct(titleLevel) > 0 Then
         centerText "best:" + Str$(bestPct(titleLevel)) + "%", 272, _RGB32(255, 255, 255)
     End If
-    If levelCount > 1 Then centerText "levels played:" + Str$(unlockedCount) + " of" + Str$(levelCount), 292, _RGBA32(255, 255, 255, 160)
+    If levelCount > 1 Then centerText "levels played:" + Str$(playedCount) + " of" + Str$(levelCount), 292, _RGBA32(255, 255, 255, 160)
     If (frameCount \ 30) Mod 2 = 0 Then centerText "SPACE / click / tap to play", 320, _RGB32(255, 255, 255)
     If freeMove Then
         centerText "F free move: ON  (arrows / A D walk, SPACE jump, up / W enter portals)", 360, _RGB32(150, 250, 170)
@@ -4335,8 +4406,10 @@ $End If
         music(i) = _SndOpen(sfxPath("music" + LTrim$(Str$(i))))
         loadTick
     Next
-    music(DISCO) = _SndOpen(sfxPath("music5.mp3")) ' a whole song, too long to make at startup
-    loadTick
+    For i = DISCO To LAST_THEME ' a whole song and two cuts of it, too long to make at startup
+        music(i) = _SndOpen(sfxPath("music" + LTrim$(Str$(i)) + ".mp3"))
+        loadTick
+    Next
 $If WEB Then
 $Else
     makeVictoryIfMissing
@@ -4351,7 +4424,7 @@ End Sub
 ' rewinds). Winning swaps it for the
 ' victory song, which plays once and is cut short if you move on before it
 ' ends. M mutes it all along with everything else.
-' The disco level is laid out to its song, so there the song also starts over
+' The disco levels are laid out to their song, so there the song also starts over
 ' when R restarts the attempt, and muting only turns it down: either way it
 ' stays in step with the level.
 Sub updateMusic
@@ -4359,7 +4432,7 @@ Sub updateMusic
     Static cheering As Long ' the victory song is playing
     Static onTitle As Long ' the title screen was showing last time
     Static hushed As Long ' the disco song is turned down
-    Dim want As Long, won As Long
+    Dim want As Long, won As Long, i As Long
     If ((onTitle And gameState <> ST_TITLE) Or tuneRestart) And playing > 0 Then
         _SndStop music(playing - 1) ' left the title: the level starts the tune afresh
         playing = 0
@@ -4372,15 +4445,19 @@ Sub updateMusic
         cheering = won
     End If
     want = 0
-    If (Not muted Or levelTheme = DISCO) And Not headless And gameState <> ST_END And gameState <> ST_DEAD And gameState <> ST_WON Then
+    If (Not muted Or levelTheme >= DISCO) And Not headless And gameState <> ST_END And gameState <> ST_DEAD And gameState <> ST_WON Then
         If music(levelTheme) > 0 Then want = levelTheme + 1
     End If
 $If WEB Then
     ' browsers only start sound after a click or key, so wait for the first level
     If gameState = ST_TITLE And playing = 0 Then want = 0
 $End If
-    If music(DISCO) > 0 And muted <> hushed Then
-        If muted Then _SndVol music(DISCO), 0 Else _SndVol music(DISCO), 1
+    If muted <> hushed Then
+        For i = DISCO To LAST_THEME
+            If music(i) > 0 Then
+                If muted Then _SndVol music(i), 0 Else _SndVol music(i), 1
+            End If
+        Next
         hushed = muted
     End If
     If want = playing Then Exit Sub
