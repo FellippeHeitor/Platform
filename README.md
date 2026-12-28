@@ -68,6 +68,10 @@ beats, and the lights follow the drums.
 - **Last Dance** brings back wings, diamonds, a switch and bounce pads. When
   the drums stop, hold your nerve: they come back under your feet.
 
+![Mirror Ball](forum-post/09-mirror-ball.png)
+![Two Left Feet](forum-post/10-two-left-feet.png)
+![Last Dance, with wings](forum-post/11-last-dance.png)
+
 Every pickup (diamonds, fuel cans, jetpack, wings) can be collected once per
 attempt.
 
@@ -190,7 +194,8 @@ instead). It also redraws the store art in `itch/art` (cover, banner and
 app icon) with `tools/art.bas`, which uses the game's own sprite code. It needs QB64-PE (`QB64PE=`, default
 `~/git/QB64pe`), a QBJS checkout (`QBJS=`, default
 `~/git/qbjs`; v0.11.6-beta or later) and node.
-What to fill in on the itch.io page is in `itch/page.md`.
+The screenshots of the disco levels come from `tools/shots.bas`, which replays
+a winning run of each. What to fill in on the itch.io page is in `itch/page.md`.
 
 The `.app` runs from its `Contents/Resources` folder, where the WAVs are
 shipped, and keeps its progress log in
