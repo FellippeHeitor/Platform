@@ -32,6 +32,15 @@ qb64() { # source, output
         cat "$BUILD/qb64pe.log"; exit 1; }
 }
 
+# the sounds a build needs: the WAVs and the disco song the game is set to play
+# (ALT_DISCO in mrJumpS.bas), not the other one or the songs' sources
+if grep -qiE '^Const ALT_DISCO *= *FALSE' "$ROOT/mrJumpS.bas"; then DISCO_DIR="sfx"; else DISCO_DIR="sfx/alt"; fi
+copy_sounds() { # folder to put sfx/ in
+    mkdir -p "$1/$DISCO_DIR"
+    cp "$ROOT"/sfx/*.wav "$1/sfx/"
+    cp "$ROOT/$DISCO_DIR"/*.mp3 "$1/$DISCO_DIR/"
+}
+
 echo "== store art"
 qb64 "$ROOT/tools/art.bas" "$BUILD/art"
 "$BUILD/art" "$ART"
@@ -43,7 +52,7 @@ qb64 "$ROOT/mrJumpS.bas" "$BUILD/LeapLine"
 
 echo "== web (QBJS)"
 WEB="$BUILD/web"
-mkdir -p "$WEB/sfx"
+mkdir -p "$WEB"
 (cd "$QBJS" && node qbc.js "$ROOT/mrJumpS.bas" "$WEB/program.js") | tee "$BUILD/qbjs.log"
 if grep -q "^ERROR" "$BUILD/qbjs.log"; then echo "QBJS compile failed"; exit 1; fi
 # the same files the QBJS IDE puts in an exported program (export/dependencies.txt)
@@ -53,7 +62,7 @@ while IFS=, read -r src dst || [ -n "$src" ]; do
     cp "$QBJS/$src" "$WEB/$dst"
 done < "$QBJS/export/dependencies.txt"
 sed "s|<head>|<head>\n        <title>Leap Line</title>|" "$QBJS/export/play.html" > "$WEB/index.html"
-cp "$ROOT"/sfx/*.wav "$ROOT"/sfx/*.mp3 "$WEB/sfx/"
+copy_sounds "$WEB"
 (cd "$WEB" && zip -qr "$DIST/LeapLine-web.zip" .)
 
 case "$(uname)" in
@@ -62,7 +71,7 @@ Darwin)
     APP="$BUILD/Leap Line.app"
     mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
     cp "$BUILD/LeapLine" "$APP/Contents/MacOS/LeapLine"
-    cp -R "$ROOT/sfx" "$APP/Contents/Resources/sfx"
+    copy_sounds "$APP/Contents/Resources"
     ICONSET="$BUILD/LeapLine.iconset"
     mkdir -p "$ICONSET"
     for s in 16 32 128 256 512; do
@@ -98,7 +107,7 @@ Linux)
     L="$BUILD/LeapLine-linux"
     mkdir -p "$L"
     cp "$BUILD/LeapLine" "$L/"
-    cp -R "$ROOT/sfx" "$L/sfx"
+    copy_sounds "$L"
     (cd "$BUILD" && zip -qr "$DIST/LeapLine-linux.zip" LeapLine-linux)
     ;;
 esac

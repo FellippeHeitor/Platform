@@ -79,6 +79,7 @@ Const VERSE_BEAT = 72 ' the verse, which is where the goal is
 Const STOP_BEAT = 60 ' the other two: the drums stop here, and the lights go out, until
 Const BACK_BEAT = 64 ' they come back
 Const LAST_THEME = 7
+Const ALT_DISCO = FALSE ' TRUE: the disco levels play the other song, in sfx/alt (same length and beats)
 Const MAX_GEMS = 30 ' one-time pickups (diamonds, fuel cans, power-ups) per level
 Const JET_FUEL = 150 ' ticks of thrust in a fresh jetpack (2.5 s held)
 Const FUEL_CAN = 75 ' ticks of thrust added by a fuel can
@@ -4395,7 +4396,7 @@ End Sub
 ' A missing file just means that effect stays silent.
 
 Sub loadSounds
-    Dim names(1 To 21) As String, i As Long
+    Dim names(1 To 21) As String, i As Long, folder As String
     names(1) = "jump": names(2) = "airjump": names(3) = "flap"
     names(4) = "gem": names(5) = "switch": names(6) = "teleport"
     names(7) = "mode": names(8) = "die": names(9) = "win"
@@ -4419,8 +4420,9 @@ $End If
         music(i) = _SndOpen(sfxPath("music" + LTrim$(Str$(i))))
         loadTick
     Next
+    If ALT_DISCO Then folder = "alt/" Else folder = ""
     For i = DISCO To LAST_THEME ' a whole song and two cuts of it, too long to make at startup
-        music(i) = _SndOpen(sfxPath("music" + LTrim$(Str$(i)) + ".mp3"))
+        music(i) = _SndOpen(sfxPath(folder + "music" + LTrim$(Str$(i)) + ".mp3"))
         loadTick
     Next
 $If WEB Then

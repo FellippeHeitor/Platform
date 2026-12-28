@@ -133,6 +133,13 @@ extra 528 make up for the MP3 encoder's delay):
     ffmpeg -i sfx/music5.mp3 -af "atrim=start_sample=1101264:end_sample=2794704,asetpts=PTS-STARTPTS" -c:a libmp3lame -q:a 4 sfx/music6.mp3
     ffmpeg -i sfx/music5.mp3 -af "atrim=start_sample=2794704,asetpts=PTS-STARTPTS" -c:a libmp3lame -q:a 4 sfx/music7.mp3
 
+There is a second song for the same levels, *Glitter Run*, in `sfx/alt`
+(source: `glitter-run.chip`). It has the same tempo and length, and the drums
+come in, stop and come back on the same beats, so the levels work unchanged. To
+play it, set `ALT_DISCO` to `TRUE` near the top of `mrJumpS.bas` and compile
+again; `tools/release.sh` ships only the song that's selected. Its cuts are made
+with the same two commands, on the files in `sfx/alt`.
+
 The levels are laid out for 125 beats a minute, with the constants near the top
 of `mrJumpS.bas` (`BEAT_TICKS`, `DROP_BEAT`...).
 
