@@ -71,6 +71,11 @@ Const STEP_TOL = 7
 Const HERO_W = 14
 Const HERO_H = 20
 Const TOGGLE_TICKS = 50
+Const DISCO = 5 ' the disco theme, whose level runs in time with its song:
+Const BEAT_TICKS = 28.8 ' 125 beats a minute, so 115.2 pixels of running per beat
+Const DROP_BEAT = 24 ' when the kick drum comes in, and the lights with it
+Const CUT_BEAT = 71.25 ' the song holds its breath here, until
+Const VERSE_BEAT = 72 ' the verse, which is where the goal is
 Const MAX_GEMS = 30 ' one-time pickups (diamonds, fuel cans, power-ups) per level
 Const JET_FUEL = 150 ' ticks of thrust in a fresh jetpack (2.5 s held)
 Const FUEL_CAN = 75 ' ticks of thrust added by a fuel can
@@ -193,6 +198,7 @@ Type Theme
     stars As Long
     hotSea As Long
     jungle As Long ' tree trunks instead of hills, tar instead of lava
+    disco As Long ' a night club: see bakeDisco, drawDisco and drawDanceFloor
 End Type
 
 Type Particle
@@ -253,7 +259,7 @@ Dim Shared sprPad As Long, padC As Long, padR As Long, padFrame As Long ' last p
 Dim Shared padLearned As Long ' has made a high bounce, so no more hints
 
 ' presentation
-Dim Shared themes(0 To 4) As Theme, th As Theme
+Dim Shared themes(0 To 5) As Theme, th As Theme
 Dim Shared levelImg As Long, skyImg As Long, farImg As Long, nearImg As Long
 Const HERO_SQ = 7 ' squash steps per pose, -0.6 .. 0.6
 Dim Shared heroImg(0 To 9 * HERO_SQ - 1) As Long, sprPack As Long
@@ -273,7 +279,7 @@ Const BIG_SC = 6 ' the big hero: pixels per sprite unit
 Const BIG_ROW0 = (HERO_PAD + 8) * BIG_SC ' rows of the big hero that have
 Const BIG_ROW1 = (HERO_PAD + 30) * BIG_SC ' anything in them
 Const BIG_FEET = 290 ' screen y of the big hero's feet
-Const LOAD_STEPS = 39 ' loadTick calls before the game is ready
+Const LOAD_STEPS = 40 ' loadTick calls before the game is ready
 Const LOAD_MIN = .9 ' seconds the big hero takes to paint, at the least
 Const INTRO_LEN = 1.9 ' seconds
 Dim Shared bigIdle As Long, bigRise As Long, loadDone As Long, paintedRows As Long
@@ -283,7 +289,14 @@ Dim Shared deathsTotal As Long, levelDeaths As Long, attempt As Long
 Dim Shared bestPct(1 To 99) As Long, lastPct As Long, deathCause As Long
 Const SND_RATE = 22050 ' sample rate of the generated sounds
 Dim Shared titleLevel As Long, sounds(1 To 21) As Long
-Dim Shared music(0 To 4) As Long ' one looping tune per theme (see makeMusicIfMissing)
+Dim Shared music(0 To 5) As Long ' one looping tune per theme (see makeMusicIfMissing)
+Dim Shared tuneRestart As Long ' the disco song must start over with the attempt
+Dim Shared discoTicks As Long ' since the disco song started (see discoBeat)
+Const BEAM_W = 300, BEAM_H = 400
+Const BALL_R = 36, BALL_FRAMES = 16
+Const EQ_W = 40, EQ_H = 240 ' an equalizer bar, with its gap
+Dim Shared beamImg(0 To 3, 0 To 4) As Long ' colour, angle
+Dim Shared ballImg(0 To BALL_FRAMES - 1) As Long, eqImg As Long, spotImg As Long
 Dim Shared victorySong As Long ' played once on winning a level (see makeVictoryIfMissing)
 Dim Shared popText As String, popHint As String, popLife As Long, popColor As _Unsigned Long
 Dim Shared teleT As Long, teleFromX As Single, teleFromY As Single
@@ -334,7 +347,7 @@ $End If
 bigRise = makeHeroFrame(6, -.3, BIG_SC)
 rawWrites bigRise, FALSE
 loadTick
-loadSounds ' 27 ticks
+loadSounds ' 28 ticks
 loadProgress
 seedProgress Command$
 titleLevel = 1
@@ -418,7 +431,7 @@ Loop
 ' LEVEL DATA
 '=============================================================================
 ' Level data: count, then per level: name, theme (0 meadow, 1 dusk, 2 desert,
-' 3 night, 4 jungle), 18 rows (top to bottom).
+' 3 night, 4 jungle, 5 disco), 18 rows (top to bottom).
 ' . empty  # ground  = plank (one-way)  ^ spike  v hanging spike  L lava
 ' * diamond (air jump)  F fuel can (+flaps for a jetpack)  T/t alternating spikes
 ' S switch  B barrier
@@ -426,7 +439,7 @@ Loop
 ' P bounce pad (set into the floor)
 ' CC crocodile, two tiles (stand on its jaws while they're shut)  V vine hangs from here
 ' @ start  G goal
-Data 14
+Data 15
 Data "First Steps",0
 Data "......................................................................................................................................................................."
 Data "......................................................................................................................................................................."
@@ -693,6 +706,29 @@ Data "...................................====...........................TT..t...
 Data "...@...........^..^^.............................*.^...........###########################.....##.....##.....^^.....##.....^^.....##.....^^.....##..........W..........................^^...^...G................."
 Data "################################................#######........###############################^##^^^^^##^^^^^##^^^^^##^^^^^##^^^^^##^^^^^##^^^^^##^^##########......................##############################"
 Data "################################................#######LLLLLLLL###############################################################################################......................##############################"
+' Laid out on the beat of its song (see BEAT_TICKS): the hero's left edge is at
+' x = 80.5 + 115.2 * beat. Every take-off is on a beat, bounces are a beat and
+' a half apart, the first pad is where the kick drum comes in (DROP_BEAT) and
+' the goal is where the verse starts (VERSE_BEAT).
+Data "Mirror Ball",5
+Data "............................................................................................................................................................................................................................................................................................................................................................"
+Data "............................................................................................................................................................................................................................................................................................................................................................"
+Data "............................................................................................................................................................................................................................................................................................................................................................"
+Data "............................................................................................................................................................................................................................................................................................................................................................"
+Data "............................................................................................................................................................................................................................................................................................................................................................"
+Data "............................................................................................................................................................................................................................................................................................................................................................"
+Data "............................................................................................................................................................................................................................................................................................................................................................"
+Data "............................................................................................................................................................................................................................................................................................................................................................"
+Data "............................................................................................................................................................................................................................................................................................................................................................"
+Data "..........................................................................................................................................................................................................................................................................................................................^^................................"
+Data ".................................................................................................................................................................................................................========........................###############..............................................#####################........................."
+Data ".................................................................................................................................................................................................................................................###############..............................................#####################........................."
+Data ".......................................................................................................................................................................................................=========..............*.....................vvv......vvv..............................................#####################........................."
+Data ".........................................................................................^.................................................................................................................................######.............................................................................#####################...........G............."
+Data "......................................................................#########...###############.............................................................................................========.....................######.............................................................................#####################..#######################"
+Data "...@....................^..................^.................##################...###############..........^...................................^^.................tt.TT....TT.tt....tt.TT..................................######....................^........^...............................................#####################..#######################"
+Data "###############################################################################...###############..###############PPP...PPP...PPP...####################...##################################..............................######.........###########################PPP...PPP....PPP....PPP..############PPP######################..#######################"
+Data "###############################################################################...###############..##################...###...###...####################...##################################..............................######.........##############################...###....###....###..#####################################..#######################"
 
 '=============================================================================
 ' GAME FLOW
@@ -705,6 +741,7 @@ Sub updateGame (held As Long)
     prevHeld = held
     stateTicks = stateTicks + 1
     frameCount = frameCount + 1
+    discoTicks = discoTicks + 1
     If freeMove Then updateFloats
 
     Select Case gameState
@@ -823,6 +860,8 @@ Sub resetAttempt
     recordProgress levelNum ' playing a level unlocks it on the title screen
     initHero hero
     simTick = 0
+    discoTicks = 0
+    tuneRestart = (levelTheme = DISCO)
     resetStars
     squash = 0
     teleT = 0
@@ -1670,9 +1709,14 @@ Function findCeiling! (h As HeroState)
     Next
 End Function
 
+' How long alternating spikes stay up: two beats at the disco.
+Function toggleLen!
+    If levelTheme = DISCO Then toggleLen! = BEAT_TICKS * 2 Else toggleLen! = TOGGLE_TICKS
+End Function
+
 Function toggleUp& (t As Long)
     Dim phase As Long
-    phase = (worldTick \ TOGGLE_TICKS) Mod 2
+    phase = Int(worldTick / toggleLen) Mod 2
     toggleUp& = (t = T_TOGGLEA And phase = 0) Or (t = T_TOGGLEB And phase = 1)
 End Function
 
@@ -1809,6 +1853,7 @@ Sub loadLevel (n As Long)
     Next
 
     levelNum = n
+    discoTicks = 0
     ReDim tiles(0 To levelCols - 1, 0 To ROWS - 1) As Long
     ReDim gemIndex(0 To levelCols - 1, 0 To ROWS - 1) As Long
     ReDim teleCol(0 To levelCols - 1, 0 To ROWS - 1) As Long
@@ -2158,6 +2203,12 @@ Sub initThemes
     themes(4).ground = _RGB32(118, 86, 50): themes(4).groundDark = _RGB32(88, 62, 36)
     themes(4).grass = _RGB32(74, 156, 54): themes(4).water = _RGB32(44, 96, 78)
     themes(4).jungle = TRUE
+    ' 5 disco
+    themes(5).skyTop = _RGB32(20, 8, 40): themes(5).skyBottom = _RGB32(84, 22, 92)
+    themes(5).hillFar = _RGB32(92, 34, 96): themes(5).hillNear = _RGB32(22, 10, 38)
+    themes(5).ground = _RGB32(50, 36, 78): themes(5).groundDark = _RGB32(30, 20, 52)
+    themes(5).grass = _RGB32(250, 190, 255): themes(5).water = _RGB32(46, 14, 74)
+    themes(5).disco = TRUE
 End Sub
 
 ' Hero frames, drawn smooth like the other sprites. Poses 0-5 run, 6 jump,
@@ -2434,6 +2485,12 @@ Sub bakeBackground
         bakeJungle
         Exit Sub
     End If
+    If th.disco Then
+        If farImg <> 0 Then _FreeImage farImg
+        If nearImg <> 0 Then _FreeImage nearImg
+        bakeDisco
+        Exit Sub
+    End If
 
     ' hill strips are 2 screens wide and wrap seamlessly
     If farImg <> 0 Then _FreeImage farImg
@@ -2486,12 +2543,16 @@ Sub bakeLevel
             Select Case t
                 Case T_GROUND
                     Line (x, y)-Step(TILE - 1, TILE - 1), th.ground, BF
+                    If th.disco Then Line (x + 3, y + 3)-Step(TILE - 7, TILE - 7), shade(th.ground, 1.2 - .35 * ((c + r) Mod 2)), BF
                     For i = 0 To 2
+                        If th.disco Then Exit For ' panels, not dirt
                         Line (x + 3 + hash01(c, r * 3 + i) * 17, y + 4 + hash01(r, c * 5 + i) * 16)-Step(2, 2), th.groundDark, BF
                     Next
                     If tileAt(c - 1, r) <> T_GROUND Then Line (x, y)-Step(2, TILE - 1), shade(th.ground, 1.15), BF
                     If tileAt(c + 1, r) <> T_GROUND Then Line (x + TILE - 3, y)-Step(2, TILE - 1), th.groundDark, BF
-                    If tileAt(c, r - 1) <> T_GROUND And tileAt(c, r - 1) <> T_PAD Then
+                    If tileAt(c, r - 1) <> T_GROUND And tileAt(c, r - 1) <> T_PAD And th.disco Then
+                        Line (x, y)-Step(TILE - 1, 1), th.grass, BF
+                    ElseIf tileAt(c, r - 1) <> T_GROUND And tileAt(c, r - 1) <> T_PAD Then
                         Line (x, y)-Step(TILE - 1, 6), th.grass, BF
                         Line (x, y)-Step(TILE - 1, 1), shade(th.grass, 1.25), BF
                         Line (x, y + 7)-Step(TILE - 1, 1), shade(th.grass, .7), BF
@@ -2501,6 +2562,11 @@ Sub bakeLevel
                     Line (x, y + 10)-Step(TILE - 1, TILE - 11), th.ground, BF
                     Line (x, y + 6)-Step(TILE - 1, 10), shade(th.groundDark, .6), BF
                 Case T_PLANK
+                    If th.disco Then ' glass, lit by drawDanceFloor
+                        Line (x, y)-Step(TILE - 1, 7), th.ground, BF
+                        Line (x, y)-Step(TILE - 1, 1), th.grass, BF
+                        _Continue
+                    End If
                     Line (x, y)-Step(TILE - 1, 7), _RGB32(150, 98, 54), BF
                     Line (x, y)-Step(TILE - 1, 1), _RGB32(196, 140, 84), BF
                     Line (x, y + 6)-Step(TILE - 1, 1), _RGB32(96, 60, 34), BF
@@ -2536,10 +2602,11 @@ Sub render
     cx = Int(camX)
 
     _PutImage (0, 0), skyImg
-    drawParallax farImg, cx * .2
+    drawParallax farImg, cx * .2, 0
     drawClouds cx
-    drawParallax nearImg, cx * .45
+    If th.disco Then drawDisco cx Else drawParallax nearImg, cx * .45, 0
     _PutImage (ox, oy)-(ox + SW - 1, oy + SH - 1), levelImg, 0, (cx, 0)-(cx + SW - 1, SH - 1)
+    If th.disco Then drawDanceFloor cx - ox, oy
     drawVines cx - ox, oy
     drawDynamicTiles cx - ox, oy
     If freeMove Then drawStars cx - ox, oy
@@ -2576,11 +2643,227 @@ Sub render
     End Select
 End Sub
 
-Sub drawParallax (img As Long, offset As Single)
+Sub drawParallax (img As Long, offset As Single, y As Long)
     Dim o As Long
     o = Int(offset) Mod (SW * 2)
-    _PutImage (-o, 0), img
-    _PutImage (SW * 2 - o, 0), img
+    _PutImage (-o, y), img
+    _PutImage (SW * 2 - o, y), img
+End Sub
+
+'--- the disco: everything moves to discoBeat
+
+' Beats since the song started. The attempt and the song start together and
+' the hero never changes speed, so this also says where the hero is.
+Function discoBeat!
+    discoBeat! = discoTicks / BEAT_TICKS
+End Function
+
+' The lights are off while only the clock ticks, come on with the kick drum,
+' and go out for the breath the song takes before the verse. On the title
+' screen they're always on.
+Function discoLights&
+    Dim b As Single
+    b = discoBeat
+    ' (TRUE, not the comparison itself: in QBJS that can be 1, and Not 1 is true)
+    discoLights& = FALSE
+    If gameState <> ST_PLAY And gameState <> ST_DEAD Then discoLights& = TRUE
+    If b >= DROP_BEAT And (b < CUT_BEAT Or b >= VERSE_BEAT) Then discoLights& = TRUE
+End Function
+
+Function discoColor~& (k As Long, a As Long)
+    Select Case k Mod 5
+        Case 0: discoColor~& = _RGBA32(255, 60, 170, a) ' pink
+        Case 1: discoColor~& = _RGBA32(60, 210, 255, a) ' cyan
+        Case 2: discoColor~& = _RGBA32(255, 200, 50, a) ' gold
+        Case 3: discoColor~& = _RGBA32(160, 90, 255, a) ' violet
+        Case Else: discoColor~& = _RGBA32(80, 240, 150, a) ' green
+    End Select
+End Function
+
+' The club: rainbow arches on the far wall and a crowd in front, in the two
+' wrapping strips the hills use, plus the sprites drawDisco moves about.
+Sub bakeDisco
+    Dim i As Long, k As Long, j As Long, x As Single, y As Single, h As Single, r As Single, c As _Unsigned Long
+    farImg = _NewImage(SW * 2, SH, 32)
+    _Dest farImg
+    For i = 0 To 8
+        x = i * 200
+        For k = 0 To 4
+            r = 92 - k * 16
+            c = mixColor(discoColor(k * 2, 255), th.skyBottom, .72)
+            If k = 4 Then c = shade(th.skyBottom, .6)
+            fillCircle x, 250, r, c
+            Line (x - r, 250)-(x + r, SH - 1), c, BF
+        Next
+    Next
+
+    nearImg = _NewImage(SW * 2, SH, 32)
+    _Dest nearImg
+    For i = 0 To 43
+        h = 318 + hash01(i, 41) * 46: r = 9 + hash01(i, 42) * 3
+        c = shade(th.hillNear, 1 + hash01(i, 43) * .5)
+        For j = -1 To 1
+            x = i * SW * 2 / 44 + hash01(i, 44) * 18 + j * SW * 2
+            fillCircle x, h, r, c
+            If i Mod 5 = 0 Then fillCircle x, h - 4, r + 6, c ' big hair
+            fillCircle x, h + r + 14, r + 5, c
+            Line (x - r - 5, h + r + 14)-(x + r + 5, SH - 1), c, BF
+            If hash01(i, 45) > .45 Then ' one arm up, pointing at the ceiling
+                k = 1: If hash01(i, 46) > .5 Then k = -1
+                For y = 0 To 44
+                    fillCircle x + k * (r + 2 + y * .35), h + r + 12 - y, 3, c
+                Next
+            End If
+        Next
+    Next
+
+    If eqImg = 0 Then bakeDiscoSprites
+    _Dest 0
+End Sub
+
+Sub bakeDiscoSprites
+    Dim i As Long, k As Long, x As Single, y As Single, x1 As Single, w As Single, a As Single
+    Dim nx As Single, ny As Single, nz As Single, u As Single, v As Single, lit As Single, col As Long
+
+    ' equalizer bar: green at the bottom, then gold, then pink
+    eqImg = _NewImage(EQ_W, EQ_H, 32)
+    rawWrites eqImg, TRUE
+    _Dest eqImg
+    For i = 0 To EQ_H / 12 - 1
+        k = 4: If i > 8 Then k = 2
+        If i > 13 Then k = 0
+        Line (4, EQ_H - 12 - i * 12)-Step(EQ_W - 9, 8), discoColor(k, 80), BF
+    Next
+    rawWrites eqImg, FALSE
+
+    ' spotlight beams, fading out downwards, in four colours and five angles
+    For k = 0 To 3
+        For i = 0 To 4
+            beamImg(k, i) = _NewImage(BEAM_W, BEAM_H, 32)
+            rawWrites beamImg(k, i), TRUE
+            _Dest beamImg(k, i)
+            For y = 0 To BEAM_H - 1
+                x1 = BEAM_W / 2 + (i - 2) * y * .13
+                w = 4 + y * .1
+                a = 1 - y / BEAM_H
+                Line (x1 - w, y)-(x1 + w, y), discoColor(k, 62 * a)
+                Line (x1 - w * .5, y)-(x1 + w * .5, y), discoColor(k, 92 * a)
+            Next
+            rawWrites beamImg(k, i), FALSE
+        Next
+    Next
+
+    ' a speck of light thrown by the ball
+    spotImg = _NewImage(14, 9, 32)
+    rawWrites spotImg, TRUE
+    _Dest spotImg
+    For y = 0 To 8
+        For x = 0 To 13
+            a = 1 - ((x - 6.5) / 7) ^ 2 - ((y - 4) / 4.5) ^ 2
+            If a > 0 Then PSet (x, y), _RGBA32(255, 250, 235, 130 * a)
+        Next
+    Next
+    rawWrites spotImg, FALSE
+
+    ' the mirror ball: tiles on a sphere, turning a quarter of a tile per
+    ' frame; the glints repeat every four tiles, so the frames loop
+    For i = 0 To BALL_FRAMES - 1
+        ballImg(i) = _NewImage(BALL_R * 2, BALL_R * 2, 32)
+        rawWrites ballImg(i), TRUE
+        _Dest ballImg(i)
+        For y = 0 To BALL_R * 2 - 1
+            For x = 0 To BALL_R * 2 - 1
+                nx = (x + .5 - BALL_R) / BALL_R: ny = (y + .5 - BALL_R) / BALL_R
+                a = nx * nx + ny * ny
+                If a < 1 Then
+                    nz = Sqr(1 - a)
+                    v = _Asin(ny) / 3.14159 * 13 + 20
+                    w = Sqr(1 - ny * ny)
+                    u = nx / w: If u > 1 Then u = 1
+                    If u < -1 Then u = -1
+                    u = _Asin(u) / 3.14159 * 12 + 20 - i / 4
+                    lit = .3 + .45 * maxf(0, nz * .6 - ny * .6 - nx * .5)
+                    lit = lit + .5 * hash01(Int(u) And 3, Int(v)) ^ 3
+                    If u - Int(u) < .13 Or v - Int(v) < .13 Then lit = lit * .4
+                    If lit > 1 Then lit = 1
+                    col = 255: If a > .94 Then col = 255 * (1 - a) / .06
+                    PSet (x, y), _RGBA32(225 * lit + 25, 215 * lit + 20, 245 * lit + 10, col)
+                End If
+            Next
+        Next
+        rawWrites ballImg(i), FALSE
+    Next
+End Sub
+
+' Between the far wall and the level: equalizer, beams, mirror ball, crowd.
+Sub drawDisco (cx As Long)
+    Dim b As Single, n As Long, f As Single, pulse As Single, lights As Long
+    Dim i As Long, id As Long, o As Long, h As Long, x As Single, y As Single
+    b = discoBeat: n = Int(b): f = b - n
+    pulse = Exp(-f * 4)
+    lights = discoLights
+
+    ' equalizer bars, a new height on every half beat
+    o = Int(cx * .3)
+    For i = 0 To SW \ EQ_W
+        id = i + o \ EQ_W
+        h = 1
+        If lights Then h = 3 + Int((3 + 15 * hash01(id, Int(b * 2))) * Exp(-(b * 2 - Int(b * 2)) * .7))
+        h = h * 12
+        x = i * EQ_W - (o Mod EQ_W)
+        _PutImage (x, 400 - h)-(x + EQ_W - 1, 399), eqImg, 0, (0, EQ_H - h)-(EQ_W - 1, EQ_H - 1)
+    Next
+
+    If lights Then
+        ' the lamps swing to a new angle and colour on every beat
+        For i = 0 To 3
+            _PutImage (100 + i * 200 - BEAM_W / 2, 0), beamImg(Int(hash01(i, n) * 3.99), Int(hash01(n, i + 9) * 4.99))
+        Next
+        For i = 1 To 30
+            x = hash01(i, 51) * (SW + 40) + discoTicks * (.6 + hash01(i, 52) * .7)
+            x = x - Int(x / (SW + 40)) * (SW + 40) - 20
+            _PutImage (x, 30 + hash01(i, 53) * 330), spotImg
+        Next
+    End If
+
+    Line (SW / 2 - 1, 0)-(SW / 2, 60), _RGB32(120, 110, 140), BF
+    i = 0: If lights Then i = (discoTicks \ 4) Mod BALL_FRAMES
+    _PutImage (SW / 2 - BALL_R, 54), ballImg(i)
+    If lights Then
+        twinkle SW / 2 - 14, 74, discoTicks Mod 58
+        twinkle SW / 2 + 12, 92, (discoTicks + 29) Mod 58
+    End If
+
+    ' the crowd bounces with the beat
+    y = 0: If lights Then y = 9 * (1 - Abs(Sin(b * 3.14159)))
+    drawParallax nearImg, cx * .45, y
+
+    If Not lights Then
+        Line (0, 0)-(SW - 1, SH - 1), _RGBA32(6, 2, 16, 150 - 35 * pulse), BF
+    ElseIf b >= DROP_BEAT And b < DROP_BEAT + 2 And gameState = ST_PLAY Then
+        ' the drop: one flash as the lights come on
+        Line (0, 0)-(SW - 1, SH - 1), _RGBA32(255, 235, 255, 150 * Exp(-(b - DROP_BEAT) * 3)), BF
+    End If
+End Sub
+
+' The top of every floor and step is a light panel: a new colour on each
+' beat, bright at first and fading until the next.
+Sub drawDanceFloor (cx As Long, oy As Long)
+    Dim c As Long, r As Long, c1 As Long, t As Long, a As Long, h As Long, b As Single, n As Long
+    b = discoBeat: n = Int(b)
+    If discoLights Then a = 80 + 130 * Exp(-(b - n) * 2.5) Else a = 25 + 45 * Exp(-(b - n) * 5)
+    c1 = Int(cx / TILE) - 1
+    For c = c1 To c1 + SW \ TILE + 3
+        For r = 1 To ROWS - 1
+            t = tileAt(c, r)
+            If t = T_GROUND Or t = T_PLANK Then
+                If tileAt(c, r - 1) <> T_GROUND And tileAt(c, r - 1) <> T_PAD Then
+                    h = TILE - 6: If t = T_PLANK Then h = 5
+                    Line (c * TILE - cx + 2, r * TILE + oy + 3)-Step(TILE - 5, h - 1), discoColor(Int(hash01(c, r + n * 7) * 4.99), a), BF
+                End If
+            End If
+        Next
+    Next
 End Sub
 
 Sub updateClouds
@@ -2592,7 +2875,7 @@ End Sub
 
 Sub drawClouds (cx As Long)
     Dim i As Long, x As Single, w As Single
-    If th.jungle Then Exit Sub ' no sky to see under the canopy
+    If th.jungle Or th.disco Then Exit Sub ' no sky to see under the canopy, or indoors
     For i = 1 To 8
         x = clouds(i).x - cx * .3
         x = x - Int(x / (SW * 2)) * SW * 2 - 200
@@ -2820,14 +3103,16 @@ End Sub
 
 Function toggleVisual! (t As Long)
     Const MOVE = 8
-    Dim ph As Long, rel As Long, period As Long
-    period = TOGGLE_TICKS * 2
-    ph = Int(hero.clock + .001) Mod period
-    If t = T_TOGGLEA Then rel = ph Else rel = (ph + TOGGLE_TICKS) Mod period
-    If rel < TOGGLE_TICKS Then
+    Dim rel As Single, period As Single, up As Single
+    up = toggleLen
+    period = up * 2
+    rel = Int(hero.clock + .001)
+    If t = T_TOGGLEB Then rel = rel + up
+    rel = rel - Int(rel / period) * period
+    If rel < up Then
         toggleVisual! = 1 ' dangerous
-    ElseIf rel < TOGGLE_TICKS + MOVE Then
-        toggleVisual! = 1 - (rel - TOGGLE_TICKS) / MOVE ' sinking, already safe
+    ElseIf rel < up + MOVE Then
+        toggleVisual! = 1 - (rel - up) / MOVE ' sinking, already safe
     ElseIf rel >= period - MOVE Then
         toggleVisual! = (rel - (period - MOVE)) / MOVE ' rising, not dangerous yet
     Else
@@ -3980,6 +4265,7 @@ Sub drawDeadScreen
         Case DIE_TIME: s = "Time's up!"
         Case DIE_WATER
             If th.hotSea Then s = "Too hot!" Else s = "Splash!"
+            If th.disco Then s = "Fell off the dance floor!"
     End Select
     centerText s, 225, _RGB32(255, 230, 120)
     If freeMove Then
@@ -4049,6 +4335,8 @@ $End If
         music(i) = _SndOpen(sfxPath("music" + LTrim$(Str$(i))))
         loadTick
     Next
+    music(DISCO) = _SndOpen(sfxPath("music5.mp3")) ' a whole song, too long to make at startup
+    loadTick
 $If WEB Then
 $Else
     makeVictoryIfMissing
@@ -4063,15 +4351,20 @@ End Sub
 ' rewinds). Winning swaps it for the
 ' victory song, which plays once and is cut short if you move on before it
 ' ends. M mutes it all along with everything else.
+' The disco level is laid out to its song, so there the song also starts over
+' when R restarts the attempt, and muting only turns it down: either way it
+' stays in step with the level.
 Sub updateMusic
     Static playing As Long ' theme + 1 of the tune playing, 0 = none
     Static cheering As Long ' the victory song is playing
     Static onTitle As Long ' the title screen was showing last time
+    Static hushed As Long ' the disco song is turned down
     Dim want As Long, won As Long
-    If onTitle And gameState <> ST_TITLE And playing > 0 Then
+    If ((onTitle And gameState <> ST_TITLE) Or tuneRestart) And playing > 0 Then
         _SndStop music(playing - 1) ' left the title: the level starts the tune afresh
         playing = 0
     End If
+    tuneRestart = FALSE
     onTitle = (gameState = ST_TITLE)
     won = (gameState = ST_WON Or gameState = ST_END) And Not muted And Not headless And victorySong > 0
     If won <> cheering Then
@@ -4079,13 +4372,17 @@ Sub updateMusic
         cheering = won
     End If
     want = 0
-    If Not muted And Not headless And gameState <> ST_END And gameState <> ST_DEAD And gameState <> ST_WON Then
+    If (Not muted Or levelTheme = DISCO) And Not headless And gameState <> ST_END And gameState <> ST_DEAD And gameState <> ST_WON Then
         If music(levelTheme) > 0 Then want = levelTheme + 1
     End If
 $If WEB Then
     ' browsers only start sound after a click or key, so wait for the first level
     If gameState = ST_TITLE And playing = 0 Then want = 0
 $End If
+    If music(DISCO) > 0 And muted <> hushed Then
+        If muted Then _SndVol music(DISCO), 0 Else _SndVol music(DISCO), 1
+        hushed = muted
+    End If
     If want = playing Then Exit Sub
     If playing > 0 Then _SndStop music(playing - 1)
     If want > 0 Then _SndLoop music(want - 1)
@@ -4489,12 +4786,15 @@ $End If
 ' files come from the project if they were added to it, otherwise from the
 ' GitHub repo through jsDelivr, so sharing just the .bas still has sound.
 ' The link is pinned to the commit that last changed sfx/; update it (and
-' push) after remaking the sounds.
+' push) after remaking the sounds. n is the file name; .wav can be left out.
 Function sfxPath$ (n As String)
-    sfxPath$ = "sfx/" + n + ".wav"
+    Dim f As String
+    f = n
+    If InStr(f, ".") = 0 Then f = f + ".wav"
+    sfxPath$ = "sfx/" + f
 $If WEB Then
     If Not _FileExists(sfxPath$) Then
-        sfxPath$ = "https://cdn.jsdelivr.net/gh/FellippeHeitor/Platform@0fd2865bcf66cfdd6bb6c3c284da23ffeb1e06fd/sfx/" + n + ".wav"
+        sfxPath$ = "https://cdn.jsdelivr.net/gh/FellippeHeitor/Platform@0fd2865bcf66cfdd6bb6c3c284da23ffeb1e06fd/sfx/" + f
     End If
 $End If
 End Function

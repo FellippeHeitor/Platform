@@ -53,7 +53,7 @@ while IFS=, read -r src dst || [ -n "$src" ]; do
     cp "$QBJS/$src" "$WEB/$dst"
 done < "$QBJS/export/dependencies.txt"
 sed "s|<head>|<head>\n        <title>Leap Line</title>|" "$QBJS/export/play.html" > "$WEB/index.html"
-cp "$ROOT"/sfx/*.wav "$WEB/sfx/"
+cp "$ROOT"/sfx/*.wav "$ROOT"/sfx/*.mp3 "$WEB/sfx/"
 (cd "$WEB" && zip -qr "$DIST/LeapLine-web.zip" .)
 
 case "$(uname)" in
