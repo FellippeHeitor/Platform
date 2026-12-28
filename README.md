@@ -58,6 +58,9 @@ limited time:
   fuel than holds.
 - **Wings**: jump in mid-air as often as you like, for 2.5 seconds.
 
+In free move, neither starts running out until you first use it, so you can
+carry it to where you need it.
+
 The last three levels are a disco, laid out on the beat of one song: every
 jump falls on a beat, bounces take a beat and a half, the spikes swap every two
 beats, and the lights follow the drums.

@@ -176,6 +176,7 @@ Type HeroState
     cause As Long
     fuel As Long
     wingTicks As Long
+    powerUsed As Long ' the worn jetpack or wings have been used (see touchTiles)
     thrust As Long
     xv As Single ' free-move mode only
     facing As Long ' 1 right, -1 left
@@ -1386,6 +1387,7 @@ Sub initHero (h As HeroState)
     h.cause = DIE_NONE
     h.fuel = 0
     h.wingTicks = 0
+    h.powerUsed = FALSE
     h.thrust = FALSE
     h.xv = 0
     h.facing = 1
@@ -1460,7 +1462,7 @@ Sub simMove (h As HeroState, held As Long)
     End If
 
     ' --- wings wear off
-    If h.mode = MODE_WINGS Then
+    If h.mode = MODE_WINGS And h.powerUsed Then
         h.wingTicks = h.wingTicks - 1
         If h.wingTicks <= 0 Then h.mode = MODE_RUN: h.jumping = FALSE: simEvents = simEvents Or EV_WINGSOFF
     End If
@@ -1471,7 +1473,8 @@ Sub simMove (h As HeroState, held As Long)
         ' hold to thrust upwards; fuel burns only while held, so a quick tap
         ' is a small nudge that costs little
         h.buffer = 0
-        If held And h.fuel > 0 Then
+        If pressed Then h.powerUsed = TRUE
+        If held And h.powerUsed And h.fuel > 0 Then
             h.thrust = TRUE
             h.yv = h.yv - JET_THRUST
             If h.yv < -JET_MAX_UP Then h.yv = -JET_MAX_UP
@@ -1494,7 +1497,7 @@ Sub simMove (h As HeroState, held As Long)
             h.jumping = TRUE
             simEvents = simEvents Or EV_JUMP
         ElseIf pressed And Not h.grounded And (h.airJumps > 0 Or h.mode = MODE_WINGS) Then
-            If h.mode <> MODE_WINGS Then h.airJumps = h.airJumps - 1
+            If h.mode = MODE_WINGS Then h.powerUsed = TRUE Else h.airJumps = h.airJumps - 1
             h.yv = -AIR_JUMP_V
             h.buffer = 0
             h.jumping = TRUE
@@ -1506,8 +1509,8 @@ Sub simMove (h As HeroState, held As Long)
     If h.buffer > 0 Then h.buffer = h.buffer - 1
     If h.padTicks > 0 Then h.padTicks = h.padTicks - 1
 
-    ' --- gravity
-    If h.mode = MODE_JET Then
+    ' --- gravity (a jetpack not used yet is just carried)
+    If h.mode = MODE_JET And h.powerUsed Then
         h.yv = h.yv + JET_GRAVITY
         If h.yv > JET_MAX_FALL Then h.yv = JET_MAX_FALL
     Else
@@ -1549,7 +1552,7 @@ Sub simMove (h As HeroState, held As Long)
             If Not wasGrounded Then
                 simEvents = simEvents Or EV_LAND
                 ' the jetpack is for one flight: touching down drops it
-                If h.mode = MODE_JET Then h.mode = MODE_RUN: h.fuel = 0: simEvents = simEvents Or EV_DROP
+                If h.mode = MODE_JET And h.powerUsed Then h.mode = MODE_RUN: h.fuel = 0: simEvents = simEvents Or EV_DROP
             End If
             h.jumping = FALSE
             If touchingLava(h, h.x, h.y + 1) Then h.alive = FALSE: h.cause = DIE_LAVA: Exit Sub
@@ -1873,6 +1876,11 @@ Sub touchTiles (h As HeroState)
                         m = MODE_RUN
                         If t = T_JET Then m = MODE_JET
                         If t = T_WINGS Then m = MODE_WINGS
+                        ' Free move: you may need to walk or climb to where it's
+                        ' useful, so nothing runs out, and landing doesn't drop
+                        ' the jetpack, until the first press that uses it. A
+                        ' second jetpack mid-flight doesn't interrupt the thrust.
+                        If m <> MODE_JET Or h.mode <> MODE_JET Then h.powerUsed = Not freeMove
                         If m = MODE_JET And h.fuel < jetFuelFull Then h.fuel = jetFuelFull
                         If m = MODE_WINGS Then h.wingTicks = wingFull
                         h.mode = m
